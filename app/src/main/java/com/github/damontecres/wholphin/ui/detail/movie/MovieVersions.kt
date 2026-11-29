@@ -1,6 +1,7 @@
 package com.github.damontecres.wholphin.ui.detail.movie
 
 import org.jellyfin.sdk.model.api.ItemFields
+import org.jellyfin.sdk.model.api.MediaProtocol
 import org.jellyfin.sdk.model.api.MediaSourceInfo
 import org.jellyfin.sdk.model.api.MediaStreamType
 import org.jellyfin.sdk.model.api.PersonKind
@@ -51,6 +52,15 @@ sealed interface PlayDecision {
     ) : PlayDecision
 }
 
+internal fun MediaSourceInfo.isRealLocalFile(): Boolean {
+    if (isRemote || protocol != MediaProtocol.FILE) return false
+    val p = path?.trim().orEmpty()
+    if (p.isEmpty() || p == "/stub") return false
+    if (p.startsWith("gelato://", ignoreCase = true)) return false
+    if (p.contains("/gelato/", ignoreCase = true)) return false
+    return true
+}
+
 /**
  * The versions to offer: the downloaded copy first (it needs no addon or debrid service), then the streamed ones
  */
@@ -77,8 +87,10 @@ fun versionOptions(
             }
         options += VersionOption(source, isLocal, title, audioLanguages(source))
     }
+    val (embeddedLocals, remoteStreams) = streamed.partition { it.isRealLocalFile() }
     local.forEach { add(it, true) }
-    streamed.forEach { add(it, false) }
+    embeddedLocals.forEach { add(it, true) }
+    remoteStreams.forEach { add(it, false) }
     return options
 }
 

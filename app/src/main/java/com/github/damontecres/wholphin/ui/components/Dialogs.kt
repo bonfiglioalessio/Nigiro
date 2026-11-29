@@ -69,12 +69,14 @@ import com.github.damontecres.wholphin.data.model.TrackIndex
 import com.github.damontecres.wholphin.preferences.lazyListWrapScrolling
 import com.github.damontecres.wholphin.services.StreamChoiceResult
 import com.github.damontecres.wholphin.ui.FontAwesome
+import com.github.damontecres.wholphin.ui.detail.movie.isRealLocalFile
 import com.github.damontecres.wholphin.ui.formatBitrate
 import com.github.damontecres.wholphin.ui.formatBytes
 import com.github.damontecres.wholphin.ui.isNotNullOrBlank
 import com.github.damontecres.wholphin.ui.playback.SimpleMediaStream
 import com.github.damontecres.wholphin.ui.roundMinutes
 import com.github.damontecres.wholphin.ui.tryRequestFocus
+import com.github.damontecres.wholphin.ui.util.StreamFormatting
 import com.github.damontecres.wholphin.util.ExceptionHandler
 import com.github.damontecres.wholphin.util.SourceHdr
 import com.github.damontecres.wholphin.util.SourceQuality
@@ -672,7 +674,7 @@ internal fun versionDetails(
     fun String.ifNotInTitle() = takeIf { !title.contains(it, ignoreCase = true) }
     return buildList {
         // Gelato marks its HTTP streams as not remote: only a real file is local
-        if (!source.isRemote && source.protocol == MediaProtocol.FILE) add(resources.getString(R.string.version_local))
+        if (source.isRealLocalFile()) add(resources.getString(R.string.version_local))
         if (videoStream?.displayTitle != null) {
             add(videoStream.displayTitle!!)
         } else {
@@ -696,6 +698,18 @@ internal fun versionDetails(
                 SourceQuality.CAM -> "CAM"
             }
         }?.ifNotInTitle()?.let(::add)
+        val audioTracks = source.mediaStreams?.filter { it.type == MediaStreamType.AUDIO }.orEmpty()
+        val primaryAudio =
+            audioTracks.firstOrNull { it.language?.lowercase() in setOf("ita", "it", "italian", "italiano") }
+                ?: audioTracks.firstOrNull()
+        val audioSummary =
+            primaryAudio?.let { track ->
+                listOfNotNull(
+                    StreamFormatting.formatAudioCodec(resources, track.codec, track.profile),
+                    track.channelLayout?.takeIf { it.isNotBlank() },
+                ).joinToString(" ").takeIf { it.isNotBlank() }
+            }
+        audioSummary?.ifNotInTitle()?.let { add("🔊 $it") }
         if (!title.contains("GB", ignoreCase = true) && !title.contains("MB", ignoreCase = true)) {
             traits.sizeBytes?.let { add(formatBytes(it)) }
         }

@@ -42,6 +42,8 @@ import com.github.damontecres.wholphin.ui.util.StreamFormatting.formatAudioCodec
 import com.github.damontecres.wholphin.ui.util.StreamFormatting.formatSubtitleCodec
 import com.github.damontecres.wholphin.ui.util.StreamFormatting.formatVideoRange
 import com.github.damontecres.wholphin.ui.util.StreamFormatting.resolutionString
+import com.github.damontecres.wholphin.util.SourceQuality
+import com.github.damontecres.wholphin.util.StreamSourceParser
 import com.github.damontecres.wholphin.util.languageName
 import org.jellyfin.sdk.model.api.MediaSourceInfo
 import org.jellyfin.sdk.model.api.MediaStream
@@ -108,6 +110,21 @@ fun VideoStreamDetails(
             )
         }
         videoStream?.codec?.uppercase()?.let {
+            StreamLabel(it)
+        }
+        val sourceQuality =
+            remember(source) {
+                source?.let { StreamSourceParser.parse(it).quality }?.let {
+                    when (it) {
+                        SourceQuality.REMUX -> "REMUX"
+                        SourceQuality.BLURAY -> "BluRay"
+                        SourceQuality.WEB -> "WEB"
+                        SourceQuality.HDTV -> "HDTV"
+                        SourceQuality.CAM -> "CAM"
+                    }
+                }
+            }
+        sourceQuality?.let {
             StreamLabel(it)
         }
 

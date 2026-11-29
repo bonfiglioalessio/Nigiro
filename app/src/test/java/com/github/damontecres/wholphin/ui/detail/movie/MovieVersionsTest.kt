@@ -36,14 +36,18 @@ class MovieVersionsTest {
         name: String? = null,
         container: String? = null,
         audio: List<String?> = emptyList(),
+        protocol: MediaProtocol = MediaProtocol.HTTP,
+        path: String? = null,
+        isRemote: Boolean = false,
     ) = MediaSourceInfo(
         id = id,
         name = name,
         container = container,
         mediaStreams = audio.map { audio(it) },
-        protocol = MediaProtocol.HTTP,
+        protocol = protocol,
+        path = path,
         type = MediaSourceType.DEFAULT,
-        isRemote = false,
+        isRemote = isRemote,
         readAtNativeFramerate = false,
         ignoreDts = false,
         ignoreIndex = false,
@@ -72,6 +76,36 @@ class MovieVersionsTest {
         assertEquals("Su disco", options[0].title)
         assertFalse(options[1].isLocal)
         assertEquals("⚡ RD · 🇮🇹 ITA · 1080p", options[1].title)
+    }
+
+    @Test
+    fun `real local FILE source in streamed list is promoted to local, gelato stub stays remote`() {
+        val mergedLocal =
+            source(
+                "M",
+                name = "Film.2026.mkv",
+                protocol = MediaProtocol.FILE,
+                path = "/data/Film/Film (2026)/Film.2026.mkv",
+            )
+        val gelatoStub =
+            source(
+                "S",
+                name = "🌐 WEB · Comet RD",
+                protocol = MediaProtocol.FILE,
+                path = "/stub",
+            )
+        val options =
+            versionOptions(
+                streamed = listOf(gelatoStub, mergedLocal),
+                local = emptyList(),
+                localLabel = "Su disco",
+            )
+
+        assertEquals(listOf("M", "S"), options.map { it.source.id })
+        assertTrue(options[0].isLocal)
+        assertEquals("Su disco", options[0].title)
+        assertFalse(options[1].isLocal)
+        assertEquals("🌐 WEB · Comet RD", options[1].title)
     }
 
     @Test
