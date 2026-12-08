@@ -590,8 +590,8 @@ internal fun HeaderIconButton(
 }
 
 /**
- * A grid of the Home poster cards that expand like on Home: each line is its own row, so the focused poster
- * widening pushes the ones after it (the row scrolls to keep it in view) instead of covering its neighbours.
+ * A grid of the Home poster cards that expand in overlay when focused: each line is its own row, keeping every
+ * poster slot at fixed width so neighbors never shift while the expanded overlay stays clamped within the row.
  */
 @Composable
 private fun ExpandingPosterGrid(
@@ -631,8 +631,7 @@ private fun ExpandingPosterGrid(
                 LazyRow(
                     state = rowState,
                     horizontalArrangement = Arrangement.spacedBy(NigiroDimens.CardGap),
-                    // Room after the last poster, so an expanded one at the end can scroll fully into view
-                    contentPadding = PaddingValues(top = 4.dp, bottom = 4.dp, end = NigiroDimens.ContentEnd),
+                    contentPadding = PaddingValues(top = 4.dp, bottom = 4.dp),
                     modifier = Modifier.fillMaxWidth().focusRestorer(),
                 ) {
                     items(count, key = { first + it }, contentType = { "grid_card" }) { column ->

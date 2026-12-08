@@ -32,8 +32,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.github.damontecres.wholphin.ui.detail.series.releaseDay
 import com.github.damontecres.wholphin.ui.detail.series.isUnreleased
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -42,16 +40,12 @@ import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import coil3.compose.AsyncImage
-import coil3.request.ImageRequest
 import com.github.damontecres.wholphin.data.model.BaseItem
 import com.github.damontecres.wholphin.ui.AspectRatios
 import com.github.damontecres.wholphin.ui.LocalImageUrlService
 import com.github.damontecres.wholphin.ui.main.episodeSubtitle
 import com.github.damontecres.wholphin.ui.main.remainingLabel
 import org.jellyfin.sdk.model.api.BaseItemKind
-import org.jellyfin.sdk.model.api.ImageType
-import kotlin.math.roundToInt
 
 private val ContinueWatchingCardShape = RoundedCornerShape(AioTokens.RadiusXl)
 
@@ -68,40 +62,26 @@ fun ContinueWatchingCard(
     modifier: Modifier = Modifier,
 ) {
     val imageUrlService = LocalImageUrlService.current
-    val context = LocalContext.current
     val density = LocalDensity.current
     val width = cardHeight * AspectRatios.WIDE
     val data = item?.data
     val isEpisode = item?.type == BaseItemKind.EPISODE
-    val request =
-        remember(item?.id, data?.imageTags, cardHeight) {
-            val w = with(density) { width.toPx() }.roundToInt()
-            val h = with(density) { cardHeight.toPx() }.roundToInt()
-            val url =
-                when {
-                    item == null -> {
-                        null
-                    }
-
-                    isEpisode && data?.imageTags?.containsKey(ImageType.PRIMARY) == true -> {
-                        imageUrlService.getItemImageUrl(item, ImageType.PRIMARY, fillWidth = w, useSeriesForPrimary = false)
-                    }
-
-                    data?.imageTags?.containsKey(ImageType.THUMB) == true -> {
-                        imageUrlService.getItemImageUrl(item, ImageType.THUMB, fillWidth = w)
-                    }
-
-                    else -> {
-                        imageUrlService.getItemImageUrl(item, ImageType.BACKDROP, fillWidth = w)
-                    }
-                }
-            url?.let {
-                ImageRequest
-                    .Builder(context)
-                    .data(it)
-                    .size(w, h)
-                    .build()
-            }
+    val candidates =
+        remember(
+            item?.id,
+            item?.imageUrlOverride,
+            data?.imageTags,
+            data?.backdropImageTags,
+            data?.parentThumbItemId,
+            data?.parentBackdropImageTags,
+            width,
+            density,
+        ) {
+            buildContinueWatchingCandidateUrls(
+                item = item,
+                imageUrlService = imageUrlService,
+                fillWidth = with(density) { width.roundToPx() },
+            )
         }
     val title = if (isEpisode) data?.seriesName ?: data?.name else data?.name
     val subtitle =
@@ -144,15 +124,13 @@ fun ContinueWatchingCard(
             modifier = Modifier.size(width, cardHeight),
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
-                if (request != null) {
-                    AsyncImage(
-                        model = request,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        alpha = if (unreleased) .45f else 1f,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
+                ResilientCardImage(
+                    candidates = candidates,
+                    width = width,
+                    height = cardHeight,
+                    alpha = if (unreleased) .45f else 1f,
+                    modifier = Modifier.fillMaxSize(),
+                )
                 if (unreleased) {
                     AioUnreleasedChip()
                 }

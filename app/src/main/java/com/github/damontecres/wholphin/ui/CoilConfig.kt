@@ -23,6 +23,7 @@ import com.github.damontecres.wholphin.preferences.AppPreferences
 import okhttp3.Dispatcher
 import okhttp3.OkHttpClient
 import timber.log.Timber
+import java.util.concurrent.TimeUnit
 import kotlin.time.ExperimentalTime
 
 @Composable
@@ -64,6 +65,9 @@ fun CoilConfig(
         val imageClient =
             okHttpClient
                 .newBuilder()
+                .connectTimeout(15, TimeUnit.SECONDS)
+                .readTimeout(20, TimeUnit.SECONDS)
+                .retryOnConnectionFailure(true)
                 .dispatcher(
                     Dispatcher().apply {
                         maxRequests = 16
@@ -151,7 +155,12 @@ private class WholphinCacheStrategy(
         networkRequest: NetworkRequest,
         networkResponse: NetworkResponse,
         options: Options,
-    ): CacheStrategy.WriteResult = delegate.write(cacheResponse, networkRequest, networkResponse, options)
+    ): CacheStrategy.WriteResult =
+        if (networkResponse.code !in 200..299) {
+            CacheStrategy.WriteResult.DISABLED
+        } else {
+            delegate.write(cacheResponse, networkRequest, networkResponse, options)
+        }
 }
 
 /**

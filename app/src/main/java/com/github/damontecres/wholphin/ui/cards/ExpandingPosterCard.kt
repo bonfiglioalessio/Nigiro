@@ -3,25 +3,23 @@ package com.github.damontecres.wholphin.ui.cards
 import com.github.damontecres.wholphin.ui.theme.px
 import com.github.damontecres.wholphin.ui.theme.pxSp
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -31,44 +29,54 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import androidx.tv.material3.Border
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
-import coil3.request.ImageRequest
 import com.github.damontecres.wholphin.data.model.BaseItem
-import com.github.damontecres.wholphin.ui.AppColors
 import com.github.damontecres.wholphin.ui.AspectRatios
-import com.github.damontecres.wholphin.ui.Cards
 import com.github.damontecres.wholphin.ui.LocalImageUrlService
 import com.github.damontecres.wholphin.ui.main.cardMeta
 import com.github.damontecres.wholphin.ui.theme.AioTokens
-import kotlinx.coroutines.delay
 import org.jellyfin.sdk.model.api.ImageType
 import kotlin.math.roundToInt
-
-/**
- * How long focus has to rest on a poster before it opens up. Scrolling through a row with the remote moves about
- * every 300-400 ms: below that every card passed over would widen, relayout the row, decode its backdrop and
- * scroll, which is what made the TV's home stutter. Only the card stopped on opens.
- */
-private const val EXPAND_DELAY_MS = 650L
 
 private val PosterCardShape = RoundedCornerShape(AioTokens.Radius)
 
 /**
- * A poster with its title and year below. When focus rests on it, it widens to 16:9 and shows the backdrop,
- * logo (or title), details, genres and overview, like the focused cards of AIOStreams. Being a row item, the
- * widened card pushes the following ones to the right and is scrolled fully into view: never off screen.
+ * Computes the horizontal pixel offset for an expanded overlay card relative to its poster slot's left edge,
+ * keeping the overlay inside the parent viewport `[0, viewportWidthPx - endMarginPx]` whenever possible.
+ */
+internal fun computeExpandedOverlayOffsetPx(
+    posterLeftPx: Float,
+    wideWidthPx: Float,
+    viewportWidthPx: Float,
+    endMarginPx: Float = 0f,
+): Int {
+    if (viewportWidthPx <= 0f || wideWidthPx <= 0f) return 0
+    val maxLeft = (viewportWidthPx - endMarginPx - wideWidthPx).coerceAtLeast(0f)
+    val clampedLeft = posterLeftPx.coerceIn(0f, maxLeft)
+    return (clampedLeft - posterLeftPx).roundToInt()
+}
+
+/**
+ * A poster with its title and year below. When focused, it immediately shows a 16:9 overlay with the backdrop,
+ * logo (or title), details, genres and overview, like the focused cards of AIOStreams. The card keeps its fixed
+ * poster slot width so neighboring cards never shift on focus changes, and the overlay clamps within the viewport.
  */
 @Composable
 fun ExpandingPosterCard(
@@ -86,38 +94,31 @@ fun ExpandingPosterCard(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val focused by interactionSource.collectIsFocusedAsState()
-    var expanded by remember { mutableStateOf(false) }
-    LaunchedEffect(focused, item?.id) {
-        if (!focused || !expandable) {
-            expanded = false
-        } else {
-            delay(EXPAND_DELAY_MS)
-            expanded = true
-        }
-    }
+    val expanded = focused && expandable && item != null
+    val density = LocalDensity.current
     val posterWidth = cardHeight * AspectRatios.TALL
     val wideWidth = cardHeight * AspectRatios.WIDE
-    val width = if (expanded) wideWidth else posterWidth
+    val wideWidthPx = with(density) { wideWidth.toPx() }
+    val endMarginPx = with(density) { px(4).toPx() }
 
-    val bringIntoView = remember { BringIntoViewRequester() }
-    LaunchedEffect(expanded) {
-        if (expanded) {
-            // Once the wider card is laid out: the row scrolls so it is entirely visible
-            delay(16)
-            runCatching { bringIntoView.bringIntoView() }
-        }
-    }
+    var slotLeftPx by remember { mutableFloatStateOf(0f) }
+    var parentWidthPx by remember { mutableFloatStateOf(0f) }
+    val rootMod =
+        modifier
+            .zIndex(if (expanded) 1f else 0f)
+            .onPlaced { coordinates ->
+                slotLeftPx = coordinates.positionInParent().x
+                parentWidthPx = coordinates.parentLayoutCoordinates?.size?.width?.toFloat() ?: 0f
+            }
 
     val currentOnClick by rememberUpdatedState(onClick)
     val currentOnLongClick by rememberUpdatedState(onLongClick)
     val rankGlyph = rank?.let { rememberTop10RankGlyph(it, cardHeight) }
 
     if (rankGlyph != null) {
+        val rankOffsetPx = with(density) { rankGlyph.posterOffset.toPx() }
         Box(
-            modifier =
-                modifier
-                    .width(rankGlyph.posterOffset + width)
-                    .bringIntoViewRequester(bringIntoView),
+            modifier = rootMod.width(rankGlyph.posterOffset + posterWidth),
         ) {
             Top10RankNumber(
                 glyph = rankGlyph,
@@ -127,7 +128,6 @@ fun ExpandingPosterCard(
             )
             PosterCardColumn(
                 item = item,
-                width = width,
                 posterWidth = posterWidth,
                 wideWidth = wideWidth,
                 cardHeight = cardHeight,
@@ -138,16 +138,23 @@ fun ExpandingPosterCard(
                 interactionSource = interactionSource,
                 onClick = { currentOnClick() },
                 onLongClick = { currentOnLongClick() },
+                offsetXProvider = {
+                    computeExpandedOverlayOffsetPx(
+                        posterLeftPx = slotLeftPx + rankOffsetPx,
+                        wideWidthPx = wideWidthPx,
+                        viewportWidthPx = parentWidthPx,
+                        endMarginPx = endMarginPx,
+                    )
+                },
                 modifier =
                     Modifier
                         .padding(start = rankGlyph.posterOffset)
-                        .width(width),
+                        .width(posterWidth),
             )
         }
     } else {
         PosterCardColumn(
             item = item,
-            width = width,
             posterWidth = posterWidth,
             wideWidth = wideWidth,
             cardHeight = cardHeight,
@@ -158,10 +165,15 @@ fun ExpandingPosterCard(
             interactionSource = interactionSource,
             onClick = { currentOnClick() },
             onLongClick = { currentOnLongClick() },
-            modifier =
-                modifier
-                    .width(width)
-                    .bringIntoViewRequester(bringIntoView),
+            offsetXProvider = {
+                computeExpandedOverlayOffsetPx(
+                    posterLeftPx = slotLeftPx,
+                    wideWidthPx = wideWidthPx,
+                    viewportWidthPx = parentWidthPx,
+                    endMarginPx = endMarginPx,
+                )
+            },
+            modifier = rootMod.width(posterWidth),
         )
     }
 }
@@ -169,7 +181,6 @@ fun ExpandingPosterCard(
 @Composable
 private fun PosterCardColumn(
     item: BaseItem?,
-    width: Dp,
     posterWidth: Dp,
     wideWidth: Dp,
     cardHeight: Dp,
@@ -180,6 +191,7 @@ private fun PosterCardColumn(
     interactionSource: MutableInteractionSource,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    offsetXProvider: () -> Int,
     modifier: Modifier = Modifier,
 ) {
     val data = item?.data
@@ -189,25 +201,34 @@ private fun PosterCardColumn(
     ) {
         // poster-card-image: rounded-lg bg-gray-900 ring-1 ring-white/5
         val shape = PosterCardShape
-        Card(
-            onClick = onClick,
-            onLongClick = onLongClick,
-            interactionSource = interactionSource,
-            shape = CardDefaults.shape(shape),
-            border = aioCardBorder(shape),
-            scale = cardScale(focusedScale = 1f),
-            glow = noCardGlow(),
-            colors = CardDefaults.colors(containerColor = AioTokens.Gray900),
-            modifier = Modifier.size(width, cardHeight),
-        ) {
-            if (expanded && item != null) {
-                ExpandedContent(item, wideWidth, cardHeight)
-            } else {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    PosterContent(item, posterWidth, cardHeight, onDisk, showFavorite)
-                    // poster-card-shade: bg-black/20 while focused
-                    AioFocusShade(visible = focused, alpha = .2f)
+        Box(modifier = Modifier.size(posterWidth, cardHeight)) {
+            Card(
+                onClick = onClick,
+                onLongClick = onLongClick,
+                interactionSource = interactionSource,
+                shape = CardDefaults.shape(shape),
+                border = if (expanded) noCardBorder() else aioCardBorder(shape),
+                scale = cardScale(focusedScale = 1f),
+                glow = noCardGlow(),
+                colors = CardDefaults.colors(containerColor = if (expanded) Color.Transparent else AioTokens.Gray900),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                if (!expanded) {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        PosterContent(item, posterWidth, cardHeight, onDisk, showFavorite)
+                        // poster-card-shade: bg-black/20 while focused
+                        AioFocusShade(visible = focused, alpha = .2f)
+                    }
                 }
+            }
+            if (expanded && item != null) {
+                ExpandedCardOverlay(
+                    item = item,
+                    wideWidth = wideWidth,
+                    cardHeight = cardHeight,
+                    shape = shape,
+                    offsetXProvider = offsetXProvider,
+                )
             }
         }
         // poster-card-text: text-sm font-medium, then text-xs muted
@@ -233,23 +254,37 @@ private fun PosterCardColumn(
 }
 
 @Composable
-private fun rememberImageRequest(
-    url: String?,
-    width: Dp,
-    height: Dp,
-): ImageRequest? {
-    val context = LocalContext.current
-    val density = LocalDensity.current
-    return remember(url, width, height) {
-        url?.let {
-            val w = with(density) { width.toPx() }.roundToInt()
-            val h = with(density) { height.toPx() }.roundToInt()
-            ImageRequest
-                .Builder(context)
-                .data(it)
-                .size(w, h)
-                .build()
-        }
+private fun noCardBorder() =
+    CardDefaults.border(
+        border = Border.None,
+        focusedBorder = Border.None,
+        pressedBorder = Border.None,
+    )
+
+@Composable
+private fun ExpandedCardOverlay(
+    item: BaseItem,
+    wideWidth: Dp,
+    cardHeight: Dp,
+    shape: Shape,
+    offsetXProvider: () -> Int,
+) {
+    Box(
+        modifier =
+            Modifier
+                .zIndex(2f)
+                .layout { measurable, _ ->
+                    val wideW = wideWidth.roundToPx()
+                    val h = cardHeight.roundToPx()
+                    val placeable = measurable.measure(Constraints.fixed(wideW, h))
+                    layout(0, 0) {
+                        placeable.place(offsetXProvider(), 0)
+                    }
+                }.clip(shape)
+                .border(AioTokens.TvRingWidth, AioTokens.Ring, shape)
+                .testTag("expanded_poster_overlay"),
+    ) {
+        ExpandedContent(item, wideWidth, cardHeight)
     }
 }
 
@@ -263,29 +298,33 @@ private fun PosterContent(
 ) {
     val imageUrlService = LocalImageUrlService.current
     val density = LocalDensity.current
-    val url =
-        remember(item?.id, item?.data?.imageTags) {
-            item?.imageUrlOverride
-                ?: imageUrlService.getItemImageUrl(
-                    item,
-                    ImageType.PRIMARY,
-                    fillHeight = with(density) { height.roundToPx() },
-                )
+    val candidates =
+        remember(
+            item?.id,
+            item?.imageUrlOverride,
+            item?.data?.imageTags,
+            item?.data?.backdropImageTags,
+            item?.data?.parentThumbItemId,
+            item?.data?.parentBackdropImageTags,
+            height,
+            density,
+        ) {
+            buildPosterCandidateUrls(
+                item = item,
+                imageUrlService = imageUrlService,
+                fillHeight = with(density) { height.roundToPx() },
+            )
         }
-    val request = rememberImageRequest(url, width, height)
     val played = item?.data?.userData?.played == true
     val playPercent = item?.data?.userData?.playedPercentage ?: 0.0
     Box(modifier = Modifier.fillMaxSize()) {
-        if (request != null) {
-            AsyncImage(
-                model = request,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-        } else {
-            NameFallback(item?.name)
-        }
+        ResilientCardImage(
+            candidates = candidates,
+            width = width,
+            height = height,
+            modifier = Modifier.fillMaxSize(),
+            fallback = { NameFallback(item?.name) },
+        )
         // No unwatched-episodes count: the details page shows the episodes
         if (played && (playPercent <= 0 || playPercent >= 100)) {
             AioWatchedMark()
@@ -312,13 +351,22 @@ private fun ExpandedContent(
 ) {
     val imageUrlService = LocalImageUrlService.current
     val data = item.data
-    val backdropUrl =
-        remember(item.id) {
-            imageUrlService.getItemImageUrl(item, ImageType.BACKDROP, fillWidth = 640)
-                ?: imageUrlService.getItemImageUrl(item, ImageType.PRIMARY, fillWidth = 640)
+    val backdropCandidates =
+        remember(
+            item.id,
+            data.imageTags,
+            data.backdropImageTags,
+            data.parentThumbItemId,
+            data.parentBackdropImageTags,
+        ) {
+            buildBackdropCandidateUrls(
+                item = item,
+                imageUrlService = imageUrlService,
+                fillWidth = 640,
+            )
         }
     val logoUrl =
-        remember(item.id) {
+        remember(item.id, data.imageTags) {
             item
                 .takeIf { data.imageTags?.containsKey(ImageType.LOGO) == true }
                 ?.let { imageUrlService.getItemImageUrl(it, ImageType.LOGO, fillWidth = 360, fillHeight = 100) }
@@ -334,7 +382,6 @@ private fun ExpandedContent(
             )
         }
     val genres = remember(item.id) { data.genres?.take(3)?.joinToString(" · ") }
-    val backdrop = rememberImageRequest(backdropUrl, width, height)
     val scrim =
         remember {
             Brush.verticalGradient(
@@ -349,14 +396,12 @@ private fun ExpandedContent(
                 .fillMaxSize()
                 .background(AioTokens.Gray900),
     ) {
-        if (backdrop != null) {
-            AsyncImage(
-                model = backdrop,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
+        ResilientCardImage(
+            candidates = backdropCandidates,
+            width = width,
+            height = height,
+            modifier = Modifier.fillMaxSize(),
+        )
         Box(
             modifier =
                 Modifier

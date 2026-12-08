@@ -40,6 +40,7 @@ class ImageUrlService
             parentLogoTag: String? = null,
             parentThumbTag: String? = null,
             parentBackdropTags: List<String> = emptyList(),
+            format: ImageFormat? = ImageFormat.WEBP,
         ): String? =
             when (imageType) {
                 ImageType.LOGO -> {
@@ -50,6 +51,7 @@ class ImageUrlService
                             fillWidth = fillWidth,
                             fillHeight = fillHeight,
                             tag = parentLogoTag.takeIf { parentLogoId == seriesId },
+                            format = format,
                         )
                     } else {
                         getItemImageUrl(
@@ -58,6 +60,7 @@ class ImageUrlService
                             fillWidth = fillWidth,
                             fillHeight = fillHeight,
                             tag = imageTags[imageType],
+                            format = format,
                         )
                     }
                 }
@@ -71,6 +74,7 @@ class ImageUrlService
                             fillWidth = fillWidth,
                             fillHeight = fillHeight,
                             tag = parentBackdropTags.firstOrNull().takeIf { parentBackdropId == seriesId },
+                            format = format,
                         )
                     } else if (backdropTags.isNotEmpty()) {
                         getItemImageUrl(
@@ -79,6 +83,7 @@ class ImageUrlService
                             fillWidth = fillWidth,
                             fillHeight = fillHeight,
                             tag = backdropTags.first(),
+                            format = format,
                         )
                     } else {
                         null
@@ -96,6 +101,7 @@ class ImageUrlService
                             fillWidth = fillWidth,
                             fillHeight = fillHeight,
                             tag = parentThumbTag,
+                            format = format,
                         )
                     } else if (useSeriesForPrimary && parentBackdropId != null &&
                         (itemType == BaseItemKind.EPISODE || itemType == BaseItemKind.SEASON)
@@ -107,6 +113,7 @@ class ImageUrlService
                             fillWidth = fillWidth,
                             fillHeight = fillHeight,
                             tag = parentBackdropTags.firstOrNull(),
+                            format = format,
                         )
                     } else if (parentThumbId != null && itemType == BaseItemKind.SEASON && imageType !in imageTags) {
                         getItemImageUrl(
@@ -115,6 +122,7 @@ class ImageUrlService
                             fillWidth = fillWidth,
                             fillHeight = fillHeight,
                             tag = parentThumbTag,
+                            format = format,
                         )
                     } else if (useSeriesForPrimary &&
                         parentThumbId == null &&
@@ -128,6 +136,7 @@ class ImageUrlService
                             fillWidth = fillWidth,
                             fillHeight = fillHeight,
                             tag = imageTags[ImageType.PRIMARY],
+                            format = format,
                         )
                     } else if (imageType !in imageTags && backdropTags.isNotEmpty()) {
                         // If no thumb, use backdrop if available
@@ -137,6 +146,7 @@ class ImageUrlService
                             fillWidth = fillWidth,
                             fillHeight = fillHeight,
                             tag = backdropTags.first(),
+                            format = format,
                         )
                     } else {
                         getItemImageUrl(
@@ -145,6 +155,7 @@ class ImageUrlService
                             fillWidth = fillWidth,
                             fillHeight = fillHeight,
                             tag = imageTags[imageType],
+                            format = format,
                         )
                     }
                 }
@@ -161,6 +172,7 @@ class ImageUrlService
                             fillWidth = fillWidth,
                             fillHeight = fillHeight,
                             tag = seriesPrimaryTag.takeIf { imageType == ImageType.PRIMARY },
+                            format = format,
                         )
                     } else if (seriesId != null && itemType == BaseItemKind.SEASON && imageType !in imageTags) {
                         getItemImageUrl(
@@ -169,6 +181,7 @@ class ImageUrlService
                             fillWidth = fillWidth,
                             fillHeight = fillHeight,
                             tag = seriesPrimaryTag.takeIf { imageType == ImageType.PRIMARY },
+                            format = format,
                         )
                     } else {
                         getItemImageUrl(
@@ -177,6 +190,7 @@ class ImageUrlService
                             fillWidth = fillWidth,
                             fillHeight = fillHeight,
                             tag = imageTags[imageType],
+                            format = format,
                         )
                     }
                 }
@@ -188,6 +202,7 @@ class ImageUrlService
                         fillWidth = fillWidth,
                         fillHeight = fillHeight,
                         tag = imageTags[imageType],
+                        format = format,
                     )
                 }
             }
@@ -198,6 +213,7 @@ class ImageUrlService
             fillWidth: Int? = null,
             fillHeight: Int? = null,
             useSeriesForPrimary: Boolean? = null,
+            format: ImageFormat? = ImageFormat.WEBP,
         ): String? =
             if (item != null) {
                 getItemImageUrl(
@@ -217,6 +233,7 @@ class ImageUrlService
                     parentLogoTag = item.data.parentLogoImageTag,
                     parentThumbTag = item.data.parentThumbImageTag,
                     parentBackdropTags = item.data.parentBackdropImageTags.orEmpty(),
+                    format = format,
                 )
             } else {
                 null

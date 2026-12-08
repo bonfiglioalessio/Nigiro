@@ -658,7 +658,7 @@ private fun SearchSplitResults(
                         LazyRow(
                             horizontalArrangement = Arrangement.spacedBy(NigiroDimens.CardGap),
                             contentPadding = PaddingValues(end = NigiroDimens.ContentEnd, top = 4.dp, bottom = 4.dp),
-                            modifier = Modifier.focusRestorer(),
+                            modifier = Modifier.fillMaxWidth().focusRestorer(),
                         ) {
                             itemsIndexed(list, key = { _, it -> it.id }) { index, item ->
                                 val fullIndex = remember(items, item.id) { items.indexOf(item) }
