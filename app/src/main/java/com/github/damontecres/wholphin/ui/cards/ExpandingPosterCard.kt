@@ -95,6 +95,9 @@ fun ExpandingPosterCard(
     showFavorite: Boolean = true,
     rank: Int? = null,
     pushNeighbors: Boolean = true,
+    // Overlay mode only: a fixed overlay width and its offset from the poster slot (grids line it up with whole
+    // columns), instead of 16:9 clamped within the parent
+    overlaySpan: OverlaySpan? = null,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val focused by interactionSource.collectIsFocusedAsState()
@@ -102,7 +105,8 @@ fun ExpandingPosterCard(
     val inline = expanded && pushNeighbors
     val density = LocalDensity.current
     val posterWidth = cardHeight * AspectRatios.TALL
-    val wideWidth = cardHeight * AspectRatios.WIDE
+    val wideWidth = if (!pushNeighbors && overlaySpan != null) overlaySpan.width else cardHeight * AspectRatios.WIDE
+    val spanOffsetPx = overlaySpan?.let { with(density) { it.offset.roundToPx() } }
     val wideWidthPx = with(density) { wideWidth.toPx() }
     val endMarginPx = with(density) { px(4).toPx() }
 
@@ -143,7 +147,9 @@ fun ExpandingPosterCard(
                 interactionSource = interactionSource,
                 onClick = { currentOnClick() },
                 onLongClick = { currentOnLongClick() },
-                offsetXProvider = if (inline) NoOverlayOffset else {
+                offsetXProvider = if (inline) NoOverlayOffset else if (spanOffsetPx != null) {
+                    { spanOffsetPx }
+                } else {
                     {
                         computeExpandedOverlayOffsetPx(
                             posterLeftPx = slotLeftPx + rankOffsetPx,
@@ -173,7 +179,9 @@ fun ExpandingPosterCard(
             interactionSource = interactionSource,
             onClick = { currentOnClick() },
             onLongClick = { currentOnLongClick() },
-            offsetXProvider = if (inline) NoOverlayOffset else {
+            offsetXProvider = if (inline) NoOverlayOffset else if (spanOffsetPx != null) {
+                { spanOffsetPx }
+            } else {
                 {
                     computeExpandedOverlayOffsetPx(
                         posterLeftPx = slotLeftPx,
@@ -226,12 +234,11 @@ private fun PosterCardColumn(
                 colors = CardDefaults.colors(containerColor = if (expanded) Color.Transparent else AioTokens.Gray900),
                 modifier = Modifier.fillMaxSize(),
             ) {
-                if (!expanded) {
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        PosterContent(item, posterWidth, cardHeight, onDisk, showFavorite)
-                        // poster-card-shade: bg-black/20 while focused
-                        AioFocusShade(visible = focused, alpha = .2f)
-                    }
+                // Kept under the expanded card too, so the poster is still there when focus leaves (no reload flash)
+                Box(modifier = Modifier.size(posterWidth, cardHeight)) {
+                    PosterContent(item, posterWidth, cardHeight, onDisk, showFavorite)
+                    // poster-card-shade: bg-black/20 while focused
+                    AioFocusShade(visible = focused && !expanded, alpha = .2f)
                 }
             }
             if (expanded && item != null) {
@@ -245,6 +252,18 @@ private fun PosterCardColumn(
                 )
             }
         }
+        // Over the neighbors the title and year follow the expanded card, which may be shifted left of the slot
+        val textMod =
+            if (expanded && !inline) {
+                Modifier.layout { measurable, constraints ->
+                    val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = wideWidth.roundToPx()))
+                    layout(minOf(placeable.width, constraints.maxWidth), placeable.height) {
+                        placeable.place(offsetXProvider(), 0)
+                    }
+                }
+            } else {
+                Modifier
+            }
         // poster-card-text: text-sm font-medium, then text-xs muted
         Text(
             text = item?.title ?: item?.name.orEmpty(),
@@ -253,7 +272,7 @@ private fun PosterCardColumn(
             color = AioTokens.Foreground,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = px(2)),
+            modifier = textMod.padding(horizontal = px(2)),
         )
         data?.productionYear?.let { year ->
             Text(
@@ -261,13 +280,20 @@ private fun PosterCardColumn(
                 fontSize = pxSp(12),
                 color = AioTokens.Muted,
                 maxLines = 1,
-                modifier = Modifier.padding(horizontal = px(2)),
+                modifier = textMod.padding(horizontal = px(2)),
             )
         }
     }
 }
 
 private val NoOverlayOffset: () -> Int = { 0 }
+
+/** Width of the expanded overlay and its horizontal offset from the focused poster slot (negative: to the left) */
+@androidx.compose.runtime.Immutable
+data class OverlaySpan(
+    val width: Dp,
+    val offset: Dp,
+)
 
 @Composable
 private fun noCardBorder() =
