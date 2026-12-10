@@ -1,5 +1,6 @@
 package com.github.damontecres.wholphin.ui.cards
 
+import coil3.request.crossfade
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -181,6 +182,8 @@ internal fun ResilientCardImage(
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop,
     alpha: Float = 1f,
+    // Fade-in when the image comes from disk or network; images already in memory show at once
+    crossfadeMillis: Int = 0,
     fallback: @Composable BoxScope.() -> Unit = {},
 ) {
     var candidateIndex by remember(candidates) { mutableIntStateOf(0) }
@@ -208,11 +211,12 @@ internal fun ResilientCardImage(
     val wPx = with(density) { width.toPx() }.roundToInt().coerceAtLeast(1)
     val hPx = with(density) { height.toPx() }.roundToInt().coerceAtLeast(1)
     val request =
-        remember(context, currentUrl, wPx, hPx) {
+        remember(context, currentUrl, wPx, hPx, crossfadeMillis) {
             ImageRequest
                 .Builder(context)
                 .data(currentUrl)
                 .size(wPx, hPx)
+                .apply { if (crossfadeMillis > 0) crossfade(crossfadeMillis) }
                 .build()
         }
 

@@ -75,6 +75,8 @@ internal fun BoxScope.AioWatchedMark() {
 @Composable
 fun AioWatchedBadge(
     fontSize: Int = 13,
+    // After "Visto", eg the day it was watched
+    detail: String? = null,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -88,7 +90,7 @@ fun AioWatchedBadge(
     ) {
         Icon(AioIcons.Check, contentDescription = null, tint = AioTokens.OnBrand, modifier = Modifier.size(px(fontSize + 3)))
         Text(
-            text = stringResource(R.string.watched_badge),
+            text = stringResource(R.string.watched_badge) + (detail?.let { " · $it" } ?: ""),
             fontSize = pxSp(fontSize),
             fontWeight = FontWeight.SemiBold,
             color = AioTokens.OnBrand,

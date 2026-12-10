@@ -1,5 +1,7 @@
 package com.github.damontecres.wholphin.ui.search
 
+import com.github.damontecres.wholphin.ui.components.topScrollFade
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.annotation.StringRes
 import com.github.damontecres.wholphin.ui.AioIcons
 import androidx.compose.foundation.focusGroup
@@ -434,7 +436,9 @@ fun SearchPage(
                 }
 
                 isLibraryTab -> {
+                    val listState = rememberLazyListState()
                     LazyColumn(
+                        state = listState,
                         contentPadding =
                             PaddingValues(
                                 start = 16.dp,
@@ -443,7 +447,7 @@ fun SearchPage(
                                 bottom = 44.dp,
                             ),
                         verticalArrangement = Arrangement.spacedBy(0.dp),
-                        modifier = Modifier.focusGroup(),
+                        modifier = Modifier.focusGroup().topScrollFade(listState, NigiroPalette.Background),
                     ) {
                         itemsIndexed(state.includedSearchableTypes) { index, type ->
                             val rowIndex = RESULTS_START + index
@@ -643,9 +647,12 @@ private fun SearchSplitResults(
         }
     // No details header: the focused poster expands with them, as on Home
     Column(modifier = modifier.padding(top = 12.dp)) {
+        val listState = rememberLazyListState()
         LazyColumn(
+            state = listState,
             verticalArrangement = Arrangement.spacedBy(NigiroDimens.SectionGap),
             contentPadding = PaddingValues(bottom = 48.dp),
+            modifier = Modifier.topScrollFade(listState, NigiroPalette.Background),
         ) {
             sections.forEachIndexed { sectionIndex, (title, list) ->
                 item(key = title) {
@@ -683,6 +690,7 @@ private fun SearchSplitResults(
                                         onLongClick = { onLongClickItem(fullIndex, item) },
                                         cardHeight = ResultPosterHeight,
                                         onDisk = item.isOnDisk(),
+                                        prefetchNeighbors = { listOf(list.getOrNull(index + 1), list.getOrNull(index - 1)) },
                                         modifier = itemMod,
                                     )
                                 }
@@ -975,7 +983,7 @@ private fun SearchIdleContent(
             items = items,
             onClickItem = onClickItem,
             onLongClickItem = onLongClickItem,
-            cardContent = { _, item, cardModifier, onClick, onLongClick ->
+            cardContent = { index, item, cardModifier, onClick, onLongClick ->
                 // Same AIOStreams poster card as the results and Home
                 ExpandingPosterCard(
                     item = item,
@@ -984,6 +992,7 @@ private fun SearchIdleContent(
                     cardHeight = NigiroDimens.PosterHeight,
                     onDisk = item?.isOnDisk() == true,
                     showFavorite = showFavorite,
+                    prefetchNeighbors = { listOf(items.getOrNull(index + 1), items.getOrNull(index - 1)) },
                     modifier = cardModifier,
                 )
             },
@@ -998,10 +1007,12 @@ private fun SearchIdleContent(
     }
 
     // Scrolls: with recent searches, favourites and popular titles the page is taller than the screen
+    val listState = rememberLazyListState()
     LazyColumn(
+        state = listState,
         verticalArrangement = Arrangement.spacedBy(NigiroDimens.SectionGap),
         contentPadding = PaddingValues(top = 12.dp, bottom = 48.dp),
-        modifier = modifier,
+        modifier = modifier.topScrollFade(listState, NigiroPalette.Background),
     ) {
         if (recentSearches.isNotEmpty()) {
             item(key = "recent") {

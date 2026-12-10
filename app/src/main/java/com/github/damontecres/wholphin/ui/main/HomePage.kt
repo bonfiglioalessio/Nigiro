@@ -1137,6 +1137,7 @@ private fun HomeRowItemContent(
                                     cardHeight = NigiroDimens.PosterHeight,
                                     onDisk = item.isOnDisk(),
                                     rank = if (r.ranked && index < TOP_10_LIMIT) index + 1 else null,
+                                    prefetchNeighbors = { listOf(r.items.getOrNull(index + 1), r.items.getOrNull(index - 1)) },
                                     modifier = cardMod,
                                 )
                             }

@@ -1,5 +1,15 @@
 package com.github.damontecres.wholphin.ui.cards
 
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
+import com.github.damontecres.wholphin.services.ImageUrlService
+import coil3.size.Size
+import coil3.size.Scale
+import coil3.request.crossfade
+import coil3.request.ImageRequest
+import coil3.SingletonImageLoader
+import android.content.Context
 import com.github.damontecres.wholphin.ui.theme.px
 import com.github.damontecres.wholphin.ui.theme.pxSp
 import androidx.compose.foundation.background
@@ -98,6 +108,9 @@ fun ExpandingPosterCard(
     // Overlay mode only: a fixed overlay width and its offset from the poster slot (grids line it up with whole
     // columns), instead of 16:9 clamped within the parent
     overlaySpan: OverlaySpan? = null,
+    // The items next to this one: while it is focused their backdrop and logo are loaded ahead, so moving on
+    // shows the expanded card complete at once instead of filling in
+    prefetchNeighbors: (() -> List<BaseItem?>)? = null,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val focused by interactionSource.collectIsFocusedAsState()
@@ -107,6 +120,20 @@ fun ExpandingPosterCard(
     val posterWidth = cardHeight * AspectRatios.TALL
     val wideWidth = if (!pushNeighbors && overlaySpan != null) overlaySpan.width else cardHeight * AspectRatios.WIDE
     val spanOffsetPx = overlaySpan?.let { with(density) { it.offset.roundToPx() } }
+    if (expanded && prefetchNeighbors != null) {
+        val context = LocalContext.current
+        val imageUrlService = LocalImageUrlService.current
+        val widthPx = with(density) { wideWidth.roundToPx() }
+        val heightPx = with(density) { cardHeight.roundToPx() }
+        // Cancelled when focus moves on: only a card the user rests on loads its neighbors (slow TV, little RAM)
+        LaunchedEffect(item?.id, widthPx, heightPx) {
+            delay(PREFETCH_DELAY_MS)
+            val loader = SingletonImageLoader.get(context)
+            prefetchNeighbors().filterNotNull().take(2).forEach { neighbor ->
+                expandedImageRequests(context, imageUrlService, neighbor, widthPx, heightPx).forEach(loader::enqueue)
+            }
+        }
+    }
     val wideWidthPx = with(density) { wideWidth.toPx() }
     val endMarginPx = with(density) { px(4).toPx() }
 
@@ -288,6 +315,53 @@ private fun PosterCardColumn(
 
 private val NoOverlayOffset: () -> Int = { 0 }
 
+private const val PREFETCH_DELAY_MS = 250L
+private const val EXPANDED_FADE_MS = 180
+private const val EXPANDED_BACKDROP_FILL_WIDTH = 640
+
+private fun expandedLogoUrl(
+    item: BaseItem,
+    imageUrlService: ImageUrlService,
+): String? =
+    item
+        .takeIf { it.data.imageTags?.containsKey(ImageType.LOGO) == true }
+        ?.let { imageUrlService.getItemImageUrl(it, ImageType.LOGO, fillWidth = 360, fillHeight = 100) }
+
+// Original size (at most 360x100 from the server): any logo slot reads it from the memory cache
+private fun logoRequest(
+    context: Context,
+    url: String,
+): ImageRequest =
+    ImageRequest
+        .Builder(context)
+        .data(url)
+        .size(Size.ORIGINAL)
+        .build()
+
+/**
+ * The backdrop and logo requests the expanded card of [item] makes, with the same data, size and scale, so
+ * enqueuing them fills the memory cache entries it reads
+ */
+private fun expandedImageRequests(
+    context: Context,
+    imageUrlService: ImageUrlService,
+    item: BaseItem,
+    widthPx: Int,
+    heightPx: Int,
+): List<ImageRequest> {
+    val backdrop =
+        buildBackdropCandidateUrls(item, imageUrlService, fillWidth = EXPANDED_BACKDROP_FILL_WIDTH).firstOrNull()?.let {
+            ImageRequest
+                .Builder(context)
+                .data(it)
+                .size(widthPx, heightPx)
+                .scale(Scale.FILL)
+                .build()
+        }
+    val logo = expandedLogoUrl(item, imageUrlService)?.let { logoRequest(context, it) }
+    return listOfNotNull(backdrop, logo)
+}
+
 /** Width of the expanded overlay and its horizontal offset from the focused poster slot (negative: to the left) */
 @androidx.compose.runtime.Immutable
 data class OverlaySpan(
@@ -414,14 +488,13 @@ private fun ExpandedContent(
             buildBackdropCandidateUrls(
                 item = item,
                 imageUrlService = imageUrlService,
-                fillWidth = 640,
+                fillWidth = EXPANDED_BACKDROP_FILL_WIDTH,
             )
         }
-    val logoUrl =
+    val context = LocalContext.current
+    val logoRequest =
         remember(item.id, data.imageTags) {
-            item
-                .takeIf { data.imageTags?.containsKey(ImageType.LOGO) == true }
-                ?.let { imageUrlService.getItemImageUrl(it, ImageType.LOGO, fillWidth = 360, fillHeight = 100) }
+            expandedLogoUrl(item, imageUrlService)?.let { logoRequest(context, it).newBuilder().crossfade(EXPANDED_FADE_MS).build() }
         }
     val meta =
         remember(item.id) {
@@ -460,6 +533,7 @@ private fun ExpandedContent(
             candidates = backdropCandidates,
             width = width,
             height = height,
+            crossfadeMillis = EXPANDED_FADE_MS,
             modifier = Modifier.fillMaxSize(),
         )
         Box(
@@ -475,10 +549,10 @@ private fun ExpandedContent(
                     .fillMaxSize()
                     .padding(horizontal = px(18), vertical = px(16)),
         ) {
-            var logoFailed by remember(logoUrl) { mutableStateOf(false) }
-            if (logoUrl != null && !logoFailed) {
+            var logoFailed by remember(logoRequest) { mutableStateOf(false) }
+            if (logoRequest != null && !logoFailed) {
                 AsyncImage(
-                    model = logoUrl,
+                    model = logoRequest,
                     contentDescription = item.name,
                     contentScale = ContentScale.Fit,
                     alignment = Alignment.BottomStart,

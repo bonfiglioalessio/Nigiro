@@ -47,6 +47,7 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.R
+import com.github.damontecres.wholphin.ui.detail.movie.aioDuration
 import com.github.damontecres.wholphin.data.model.BaseItem
 import com.github.damontecres.wholphin.data.model.Person
 import com.github.damontecres.wholphin.preferences.UserPreferences
@@ -326,8 +327,15 @@ private fun AioSeriesActions(
     val focusMod = Modifier.onFocusChanged { if (it.isFocused) onFocused() }
     val resuming = (nextUp?.data?.userData?.playbackPositionTicks ?: 0L) > 0L
     val code = nextUp?.let { episodeCode(it.data.parentIndexNumber, it.data.indexNumber) }
+    val left =
+        nextUp?.data?.let { d ->
+            val pos = d.userData?.playbackPositionTicks ?: 0L
+            val rt = d.runTimeTicks
+            if (resuming && rt != null && rt > pos) aioDuration(rt - pos) else null
+        }
     val label =
-        stringResource(if (resuming) R.string.resume else R.string.play) + (code?.let { " $it" } ?: "")
+        stringResource(if (resuming) R.string.resume else R.string.play) + (code?.let { " $it" } ?: "") +
+            (left?.let { " · " + stringResource(R.string.time_left, it) } ?: "")
     Row(horizontalArrangement = Arrangement.spacedBy(px(8)), verticalAlignment = Alignment.CenterVertically) {
         AioPillButton(white = true, onClick = { onPlay(false) }, modifier = focusMod.focusRequester(playFocusRequester)) {
             Icon(AioIcons.Play, contentDescription = null, modifier = Modifier.size(px(20)))

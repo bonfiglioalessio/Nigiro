@@ -258,6 +258,19 @@ fun AioTagline(text: String) {
     Text(text = text, fontSize = pxSp(16), fontStyle = FontStyle.Italic, color = AioTokens.Gray300)
 }
 
+private val WatchedDayThisYear = java.time.format.DateTimeFormatter.ofPattern("d MMM", Locale.ITALIAN)
+private val WatchedDayOtherYear = java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ITALIAN)
+
+/** "3 dic", or "3 dic 2024" for another year: when the item was last played (the server sends UTC) */
+fun watchedDay(lastPlayed: java.time.LocalDateTime): String {
+    val day =
+        lastPlayed
+            .atZone(java.time.ZoneOffset.UTC)
+            .withZoneSameInstant(java.time.ZoneId.systemDefault())
+            .toLocalDate()
+    return (if (day.year == java.time.LocalDate.now().year) WatchedDayThisYear else WatchedDayOtherYear).format(day)
+}
+
 /** "2h 35m" like the AIOStreams duration() */
 fun aioDuration(runTimeTicks: Long?): String? {
     val minutes = (runTimeTicks ?: return null) / 600_000_000L
@@ -277,7 +290,14 @@ fun AioMetaRow(movie: BaseItem) {
     val data = movie.data
     val year = data.productionYear?.toString()
     val ageRating = data.officialRating?.takeIf { it.isNotBlank() }
-    val runtime = remember(data.runTimeTicks) { aioDuration(data.runTimeTicks) }
+    val position = data.userData?.playbackPositionTicks ?: 0L
+    val runtimeTicks = data.runTimeTicks
+    val left =
+        if (position > 0 && runtimeTicks != null && runtimeTicks > position) aioDuration(runtimeTicks - position) else null
+    val timeLeft = left?.let { stringResource(R.string.time_left, it) }
+    val runtime =
+        remember(runtimeTicks, timeLeft) { aioDuration(runtimeTicks)?.let { rt -> timeLeft?.let { "$rt · $it" } ?: rt } }
+    val watchedOn = remember(data.userData?.lastPlayedDate) { data.userData?.lastPlayedDate?.let(::watchedDay) }
     val score = data.communityRating?.takeIf { it > 0f }?.let { String.format(Locale.ROOT, "%.1f", it) }
     val critics = data.criticRating?.takeIf { it > 0f }?.let { "\uD83C\uDF45 ${it.toInt()}%" }
     val watched = data.userData?.played == true
@@ -293,7 +313,7 @@ fun AioMetaRow(movie: BaseItem) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // First thing in the row, in the accent colour: watched must read at a glance
-        if (watched) AioWatchedBadge()
+        if (watched) AioWatchedBadge(detail = watchedOn)
         year?.let {
             Separator()
             MetaText(it)
@@ -558,7 +578,7 @@ fun AioActions(
             Icon(AioIcons.Play, contentDescription = null, modifier = Modifier.size(px(20)))
             Spacer(Modifier.width(px(8)))
             Text(
-                text = stringResource(if (resuming) R.string.resume else R.string.play),
+                text = if (resuming) stringResource(R.string.resume_from, clock(resumePosition)) else stringResource(R.string.play),
                 fontSize = pxSp(14),
                 fontWeight = FontWeight.Medium,
             )

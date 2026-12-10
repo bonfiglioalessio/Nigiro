@@ -667,6 +667,7 @@ private fun ExpandingPosterGrid(
                             // Fixed columns: the wide card is drawn over the neighbors instead of pushing them off-screen
                             pushNeighbors = false,
                             overlaySpan = overlaySpan,
+                            prefetchNeighbors = { listOf(items.getOrNull(index + 1), items.getOrNull(index - 1)) },
                             modifier =
                                 (if (index == 0) Modifier.focusRequester(firstFocusRequester) else Modifier)
                                     .onFocusChanged {
