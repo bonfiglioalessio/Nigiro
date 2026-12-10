@@ -645,6 +645,8 @@ private fun ExpandingPosterGrid(
                             cardHeight = cardHeight,
                             onDisk = item?.isOnDisk() == true,
                             showFavorite = showFavorite,
+                            // Fixed columns: the wide card is drawn over the neighbors instead of pushing them off-screen
+                            pushNeighbors = false,
                             modifier = if (index == 0) Modifier.focusRequester(firstFocusRequester) else Modifier,
                         )
                     }

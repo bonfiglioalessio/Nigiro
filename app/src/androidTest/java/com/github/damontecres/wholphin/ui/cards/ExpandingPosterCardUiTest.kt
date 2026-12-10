@@ -133,6 +133,8 @@ class ExpandingPosterCardUiTest {
                                     onClick = onClick,
                                     onLongClick = onLongClick,
                                     cardHeight = NigiroDimens.PosterHeight,
+                                    // Overlay mode (fixed-column grids): rows push their neighbors instead
+                                    pushNeighbors = false,
                                     modifier =
                                         cardMod
                                             .testTag("card_$index")
@@ -157,6 +159,7 @@ class ExpandingPosterCardUiTest {
                                     onLongClick = onLongClick,
                                     cardHeight = NigiroDimens.PosterHeight,
                                     rank = index + 1,
+                                    pushNeighbors = false,
                                     modifier = cardMod.testTag("ranked_$index"),
                                 )
                             },

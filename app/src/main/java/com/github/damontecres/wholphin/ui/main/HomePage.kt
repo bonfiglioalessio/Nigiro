@@ -50,6 +50,9 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.onKeyEvent
@@ -716,6 +719,20 @@ fun StremioHomeContent(
                 }
             }
         }
+        // Below a scrolled-away hero the row above the focused one is cut at the screen top and runs under the clock:
+        // fade it into the background so the cut edge and the clock read cleanly
+        val showTopFade by remember {
+            derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 }
+        }
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .bleedHorizontally(NigiroDimens.HeroBleedStart, NigiroDimens.HeroBleedEnd)
+                    .height(TopFadeHeight)
+                    .graphicsLayer { alpha = if (showTopFade && !isHeroFocused) 1f else 0f }
+                    .background(TopFadeBrush),
+        )
         when (loadingState) {
             LoadingState.Pending,
             LoadingState.Loading,
@@ -735,6 +752,14 @@ fun StremioHomeContent(
         }
     }
 }
+
+private val TopFadeHeight = 56.dp
+private val TopFadeBrush =
+    Brush.verticalGradient(
+        0f to NigiroPalette.Background,
+        .4f to NigiroPalette.Background.copy(alpha = .75f),
+        1f to Color.Transparent,
+    )
 
 @Composable
 internal fun HomeMediaFilterBar(
