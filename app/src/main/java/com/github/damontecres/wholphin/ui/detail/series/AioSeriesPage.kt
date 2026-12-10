@@ -59,9 +59,7 @@ import com.github.damontecres.wholphin.ui.detail.movie.AioOverview
 import com.github.damontecres.wholphin.ui.detail.movie.AioPeopleRow
 import com.github.damontecres.wholphin.ui.detail.movie.AioPersonEntry
 import com.github.damontecres.wholphin.ui.detail.movie.AioPillButton
-import com.github.damontecres.wholphin.ui.detail.movie.AioPoster
 import com.github.damontecres.wholphin.ui.detail.movie.AioSectionTitle
-import com.github.damontecres.wholphin.ui.detail.movie.AioTagline
 import com.github.damontecres.wholphin.ui.detail.movie.AioTitle
 import com.github.damontecres.wholphin.ui.detail.movie.MovieFacts
 import com.github.damontecres.wholphin.ui.detail.movie.PageToSidebarGap
@@ -165,13 +163,11 @@ fun AioSeriesDetailsContent(
                             .bringIntoViewRequester(bringIntoView)
                             .padding(start = contentStart, end = px(40), top = headerTop),
                 ) {
-                    AioPoster(series)
                     Column(
                         verticalArrangement = Arrangement.spacedBy(px(16)),
                         modifier = Modifier.widthIn(max = px(768)),
                     ) {
                         AioTitle(series, preferences.appPreferences.interfacePreferences.showLogos)
-                        dto.taglines?.firstOrNull()?.takeIf { it.isNotBlank() }?.let { AioTagline(it) }
                         AioSeriesMeta(series)
                         state.nextAiring?.let { AioNextAiring(it) }
                         dto.genres?.takeIf { it.isNotEmpty() }?.let { AioGenres(it) }

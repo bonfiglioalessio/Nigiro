@@ -406,14 +406,12 @@ fun MovieDetailsContent(
                             .bringIntoViewRequester(bringIntoViewRequester)
                             .padding(start = contentStart, end = px(40), top = headerTop),
                 ) {
-                    AioPoster(movie)
                     // max-w-3xl space-y-4
                     Column(
                         verticalArrangement = Arrangement.spacedBy(px(16)),
                         modifier = Modifier.widthIn(max = px(768)),
                     ) {
                         AioTitle(movie, preferences.appPreferences.interfacePreferences.showLogos)
-                        dto.taglines?.firstOrNull()?.takeIf { it.isNotBlank() }?.let { AioTagline(it) }
                         AioMetaRow(movie)
                         dto.genres?.takeIf { it.isNotEmpty() }?.let { AioGenres(it) }
                         dto.overview?.takeIf { it.isNotBlank() }?.let { overview ->

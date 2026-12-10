@@ -274,15 +274,7 @@ fun listToDotString(
             append(String.format(Locale.getDefault(), "%.1f", it))
             appendInlineContent(id = "star")
         }
-        criticRating?.let {
-            dot()
-            append("${it.toInt()}%")
-            if (it >= 60f) {
-                appendInlineContent(id = "fresh")
-            } else {
-                appendInlineContent(id = "rotten")
-            }
-        }
+        // criticRating is no longer shown: only the community score
     }
 
 @get:StringRes

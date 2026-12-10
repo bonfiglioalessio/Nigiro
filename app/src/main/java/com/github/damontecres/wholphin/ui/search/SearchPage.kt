@@ -1053,9 +1053,8 @@ private fun SearchIdleContent(
                 PosterRow(
                     title = stringResource(R.string.favorites_and_on_disk),
                     items = favorites,
+                    // Favourites and titles only on disk together: the heart tells them apart
                     modifier = if (firstSection == "favorites") Modifier.focusRequester(firstFocusRequester) else Modifier,
-                    // Every card here is a favourite
-                    showFavorite = false,
                 )
             }
         }

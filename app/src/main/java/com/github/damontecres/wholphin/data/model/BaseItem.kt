@@ -246,18 +246,8 @@ data class BaseItem(
                                 appendInlineContent(id = "star")
                             }
                         },
-                    criticRating =
-                        data.criticRating?.let {
-                            buildAnnotatedString {
-                                dot()
-                                append("${it.toInt()}%")
-                                if (it >= 60f) {
-                                    appendInlineContent(id = "fresh")
-                                } else {
-                                    appendInlineContent(id = "rotten")
-                                }
-                            }
-                        },
+                    // Only the community score: no critics ratings
+                    criticRating = null,
                 ),
         )
     }

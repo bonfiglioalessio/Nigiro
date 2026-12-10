@@ -1,8 +1,14 @@
 package com.github.damontecres.wholphin.ui.cards
 
+import com.github.damontecres.wholphin.ui.detail.series.airsIn
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.graphics.Brush
+import java.time.LocalDateTime
+import java.util.Locale
+import java.time.format.DateTimeFormatter
 import com.github.damontecres.wholphin.ui.theme.px
 import com.github.damontecres.wholphin.ui.AioIcons
-import com.github.damontecres.wholphin.ui.FaGlyph
 import com.github.damontecres.wholphin.ui.theme.pxSp
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -23,7 +29,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import com.github.damontecres.wholphin.ui.FontAwesome
 import com.github.damontecres.wholphin.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.border
@@ -31,7 +36,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Border
 import androidx.tv.material3.CardDefaults
@@ -55,12 +59,12 @@ internal fun aioCardBorder(shape: Shape) =
 
 /** Watched: a solid accent disc with a dark check, top right, readable on dark and light posters alike */
 @Composable
-internal fun BoxScope.AioWatchedMark() {
+internal fun BoxScope.AioWatchedMark(alignment: Alignment = Alignment.TopStart) {
     Box(
         contentAlignment = Alignment.Center,
         modifier =
             Modifier
-                .align(Alignment.TopEnd)
+                .align(alignment)
                 .padding(px(8))
                 .size(px(28))
                 .clip(CircleShape)
@@ -68,64 +72,6 @@ internal fun BoxScope.AioWatchedMark() {
                 .border(px(1.5), Color.Black.copy(alpha = .35f), CircleShape),
     ) {
         Icon(AioIcons.Check, contentDescription = null, tint = AioTokens.OnBrand, modifier = Modifier.size(px(18)))
-    }
-}
-
-/** "✓ Visto" pill in the accent colour, for the detail meta row and the expanded card */
-@Composable
-fun AioWatchedBadge(
-    fontSize: Int = 13,
-    // After "Visto", eg the day it was watched
-    detail: String? = null,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(px(4)),
-        verticalAlignment = Alignment.CenterVertically,
-        modifier =
-            modifier
-                .clip(RoundedCornerShape(50))
-                .background(AioTokens.Brand)
-                .padding(start = px(6), end = px(9), top = px(2), bottom = px(2)),
-    ) {
-        Icon(AioIcons.Check, contentDescription = null, tint = AioTokens.OnBrand, modifier = Modifier.size(px(fontSize + 3)))
-        Text(
-            text = stringResource(R.string.watched_badge) + (detail?.let { " · $it" } ?: ""),
-            fontSize = pxSp(fontSize),
-            fontWeight = FontWeight.SemiBold,
-            color = AioTokens.OnBrand,
-            maxLines = 1,
-        )
-    }
-}
-
-/** Favourite: the same circle with a red heart, top left */
-@Composable
-internal fun BoxScope.AioFavoriteMark() {
-    CardMark(Alignment.TopStart) {
-        FaGlyph(text = stringResource(R.string.fa_heart), fontFamily = FontAwesome, fontSize = pxSp(11), color = FavoriteRed)
-    }
-}
-
-private val FavoriteRed = Color(0xFFFF4D6D)
-
-@Composable
-private fun BoxScope.CardMark(
-    alignment: Alignment,
-    content: @Composable () -> Unit,
-) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier =
-            Modifier
-                .align(alignment)
-                .padding(px(8))
-                .size(px(26))
-                .clip(CircleShape)
-                .background(Color.Black.copy(alpha = .6f))
-                .border(px(1), Color.White.copy(alpha = .18f), CircleShape),
-    ) {
-        content()
     }
 }
 
@@ -169,21 +115,49 @@ internal fun BoxScope.AioFocusShade(
     )
 }
 
-/** "In uscita": an episode not aired yet, top left, as a compact dark chip like the on-disk one */
+private val UpcomingDay = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ITALIAN)
+private val UpcomingScrim =
+    Brush.verticalGradient(
+        0f to Color.Black.copy(alpha = .2f),
+        .45f to Color.Black.copy(alpha = .6f),
+        1f to Color.Black.copy(alpha = .92f),
+    )
+
+/**
+ * An episode not aired yet: the still under a scrim, with the air day large at the bottom left ("Gio 21 gen") and
+ * the countdown in the accent ("tra 6 settimane"), so the card says when instead of only "not yet"
+ */
 @Composable
-internal fun BoxScope.AioUnreleasedChip() {
+internal fun BoxScope.AioUpcomingOverlay(premiere: LocalDateTime?) {
+    Box(
+        Modifier
+            .matchParentSize()
+            .background(UpcomingScrim),
+    )
+    val date = premiere?.toLocalDate()
+    val day = remember(date) { date?.let { UpcomingDay.format(it).replaceFirstChar(Char::uppercaseChar) } }
+    val countdown = remember(date) { date?.let { airsIn(it).replaceFirstChar(Char::uppercaseChar) } }
     Row(
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(px(10)),
         verticalAlignment = Alignment.CenterVertically,
         modifier =
             Modifier
-                .align(Alignment.TopStart)
-                .padding(px(8))
-                .background(Color.Black.copy(alpha = .72f), RoundedCornerShape(6.dp))
-                .padding(horizontal = 6.dp, vertical = 2.dp),
+                .align(Alignment.BottomStart)
+                .padding(px(14)),
     ) {
-        Icon(AioIcons.Calendar, null, tint = AioTokens.Ring, modifier = Modifier.size(12.dp))
-        Text(text = "In uscita", fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+        Icon(AioIcons.Calendar, null, tint = AioTokens.Brand, modifier = Modifier.size(px(26)))
+        Column {
+            Text(
+                text = day ?: "In uscita",
+                fontSize = pxSp(20),
+                lineHeight = pxSp(22),
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+            )
+            countdown?.let {
+                Text(text = it, fontSize = pxSp(13), fontWeight = FontWeight.Medium, color = AioTokens.Brand)
+            }
+        }
     }
 }
 

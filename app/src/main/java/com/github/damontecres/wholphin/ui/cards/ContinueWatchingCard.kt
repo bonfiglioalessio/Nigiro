@@ -28,7 +28,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import com.github.damontecres.wholphin.ui.detail.series.releaseDay
 import com.github.damontecres.wholphin.ui.detail.series.isUnreleased
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
@@ -93,7 +92,8 @@ fun ContinueWatchingCard(
     val remaining =
         remember(item?.id, data?.userData, unreleased) {
             if (unreleased) {
-                item?.releaseDay()?.let { "Esce il $it" }
+                // The card shows the day
+                null
             } else {
                 remainingLabel(data?.runTimeTicks, data?.userData?.playbackPositionTicks)
             }
@@ -126,11 +126,11 @@ fun ContinueWatchingCard(
                     candidates = candidates,
                     width = width,
                     height = cardHeight,
-                    alpha = if (unreleased) .45f else 1f,
+                    alpha = if (unreleased) .75f else 1f,
                     modifier = Modifier.fillMaxSize(),
                 )
                 if (unreleased) {
-                    AioUnreleasedChip()
+                    AioUpcomingOverlay(data?.premiereDate)
                 }
                 // wide-card-play: bg-black/30 with a play icon while focused
                 AioFocusShade(visible = focused && !unreleased, alpha = .3f) {

@@ -1,5 +1,6 @@
 package com.github.damontecres.wholphin.ui.detail.series
 
+import com.github.damontecres.wholphin.ui.cards.AioUpcomingOverlay
 import androidx.compose.ui.focus.FocusRequester
 import com.github.damontecres.wholphin.ui.AioIcons
 import androidx.compose.ui.focus.focusRequester
@@ -46,7 +47,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.LaunchedEffect
-import com.github.damontecres.wholphin.ui.cards.AioUnreleasedChip
 import com.github.damontecres.wholphin.ui.cards.UnreleasedEpisodeConfirmDialog
 import androidx.compose.ui.unit.sp
 import com.github.damontecres.wholphin.ui.cards.AioWatchedMark
@@ -253,13 +253,11 @@ fun AioSeasonPoster(
     }
 }
 
-/** "7 nov 2025 · 8m rimanenti · ★ 7.2" (or the runtime when not started) */
+/** "7 nov 2025 · 8m rimanenti · ★ 7.2" (or the runtime when not started); no date when not aired, the card shows it */
 fun episodeMeta(episode: BaseItem): String {
     val data = episode.data
     val date =
-        data.premiereDate?.let {
-            if (episode.isUnreleased()) "Esce il ${ItalianReleaseDay.format(it)}" else ItalianShortDate.format(it)
-        }
+        data.premiereDate?.takeUnless { episode.isUnreleased() }?.let { ItalianShortDate.format(it) }
     val position = data.userData?.playbackPositionTicks ?: 0L
     val runtime = data.runTimeTicks
     val time =
@@ -337,13 +335,13 @@ fun AioEpisodeCard(
                         model = request,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
-                        // Dimmed until it airs
-                        alpha = if (unreleased) .45f else 1f,
+                        // Dimmed a little until it airs: the overlay carries the date
+                        alpha = if (unreleased) .75f else 1f,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
                 if (unreleased) {
-                    AioUnreleasedChip()
+                    AioUpcomingOverlay(data.premiereDate)
                 }
                 if (focused && !unreleased) {
                     Box(

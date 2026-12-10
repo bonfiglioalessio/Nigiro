@@ -1,6 +1,7 @@
 package com.github.damontecres.wholphin.ui.detail.movie
 
-import com.github.damontecres.wholphin.ui.cards.AioWatchedBadge
+import com.github.damontecres.wholphin.ui.main.italianGenre
+import com.github.damontecres.wholphin.ui.main.isOnDisk
 import com.github.damontecres.wholphin.ui.theme.px
 import com.github.damontecres.wholphin.ui.AioIcons
 import com.github.damontecres.wholphin.ui.FaGlyph
@@ -59,13 +60,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Border
 import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
@@ -177,45 +176,6 @@ fun AioDetailBackdrop(
     }
 }
 
-/** item-poster: lg:w-56 aspect-[2/3] rounded-xl ring-1 ring-white/10 */
-@Composable
-fun AioPoster(
-    movie: BaseItem,
-    modifier: Modifier = Modifier,
-) {
-    val imageUrlService = LocalImageUrlService.current
-    val context = LocalContext.current
-    val request =
-        remember(movie.id) {
-            imageUrlService.getItemImageUrl(movie, ImageType.PRIMARY, fillWidth = 384)?.let {
-                ImageRequest
-                    .Builder(context)
-                    .data(it)
-                    .size(384, 576)
-                    .build()
-            }
-        }
-    val shape = DetailPosterShape
-    Box(
-        modifier =
-            modifier
-                .width(px(224))
-                .aspectRatio(2f / 3f)
-                .clip(shape)
-                .background(AioTokens.Gray900)
-                .border(px(1), Color.White.copy(alpha = .1f), shape),
-    ) {
-        if (request != null) {
-            AsyncImage(
-                model = request,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
-    }
-}
-
 /** item-logo (lg:max-h-32, max-w min(26rem, 85%)) or item-title (lg:text-5xl bold) */
 @Composable
 fun AioTitle(
@@ -252,12 +212,6 @@ fun AioTitle(
     }
 }
 
-/** item-tagline: text-base italic text-gray-300 */
-@Composable
-fun AioTagline(text: String) {
-    Text(text = text, fontSize = pxSp(16), fontStyle = FontStyle.Italic, color = AioTokens.Gray300)
-}
-
 private val WatchedDayThisYear = java.time.format.DateTimeFormatter.ofPattern("d MMM", Locale.ITALIAN)
 private val WatchedDayOtherYear = java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ITALIAN)
 
@@ -284,7 +238,7 @@ fun aioDuration(runTimeTicks: Long?): String? {
     }
 }
 
-/** item-meta: year • [age rating box] • runtime • ★ score (• 🍅 critics), text-sm text-gray-200 */
+/** item-meta: year • [age rating box] • runtime • ★ score (the community score only), text-sm text-gray-200 */
 @Composable
 fun AioMetaRow(movie: BaseItem) {
     val data = movie.data
@@ -299,10 +253,10 @@ fun AioMetaRow(movie: BaseItem) {
         remember(runtimeTicks, timeLeft) { aioDuration(runtimeTicks)?.let { rt -> timeLeft?.let { "$rt · $it" } ?: rt } }
     val watchedOn = remember(data.userData?.lastPlayedDate) { data.userData?.lastPlayedDate?.let(::watchedDay) }
     val score = data.communityRating?.takeIf { it > 0f }?.let { String.format(Locale.ROOT, "%.1f", it) }
-    val critics = data.criticRating?.takeIf { it > 0f }?.let { "\uD83C\uDF45 ${it.toInt()}%" }
     val watched = data.userData?.played == true
-    val count = listOfNotNull(year, ageRating, runtime, score, critics).size
-    if (count == 0 && !watched) return
+    val onDisk = movie.isOnDisk()
+    val count = listOfNotNull(year, ageRating, runtime, score).size
+    if (count == 0 && !watched && !onDisk) return
     var drawn = 0
     @Composable
     fun Separator() {
@@ -312,8 +266,6 @@ fun AioMetaRow(movie: BaseItem) {
         horizontalArrangement = Arrangement.spacedBy(px(10)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // First thing in the row, in the accent colour: watched must read at a glance
-        if (watched) AioWatchedBadge(detail = watchedOn)
         year?.let {
             Separator()
             MetaText(it)
@@ -342,9 +294,34 @@ fun AioMetaRow(movie: BaseItem) {
                 MetaText(it)
             }
         }
-        critics?.let {
+        // The user's state last, as accent text rather than pills: the ✓ and ♥ buttons below show it too
+        if (watched) {
             Separator()
-            MetaText(it)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(AioIcons.Check, null, tint = AioTokens.Brand, modifier = Modifier.size(px(16)))
+                Spacer(Modifier.width(px(4)))
+                Text(
+                    text = stringResource(R.string.watched_badge) + (watchedOn?.let { " $it" } ?: ""),
+                    fontSize = pxSp(14),
+                    fontWeight = FontWeight.Medium,
+                    color = AioTokens.Brand,
+                    maxLines = 1,
+                )
+            }
+        }
+        if (onDisk) {
+            Separator()
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                FaGlyph(text = stringResource(R.string.fa_hard_drive), fontFamily = FontAwesome, fontSize = pxSp(12), color = AioTokens.Brand)
+                Spacer(Modifier.width(px(6)))
+                Text(
+                    text = stringResource(R.string.on_disk),
+                    fontSize = pxSp(14),
+                    fontWeight = FontWeight.Medium,
+                    color = AioTokens.Brand,
+                    maxLines = 1,
+                )
+            }
         }
     }
 }
@@ -354,35 +331,14 @@ private fun MetaText(text: String) {
     Text(text = text, fontSize = pxSp(14), color = AioTokens.Foreground, maxLines = 1)
 }
 
-/** item-genres: Badge intent white size md (h-6 px-2 text-xs semibold tracking-wide rounded-full, gray border) */
+/** Genres as one quiet line, "Animazione · Commedia · Famiglia": chips were one more row of boxes to read */
 @Composable
 fun AioGenres(genres: List<String>) {
-    Row(horizontalArrangement = Arrangement.spacedBy(px(6))) {
-        genres.take(4).forEach { genre ->
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier =
-                    Modifier
-                        .height(px(24))
-                        .clip(DetailPillShape)
-                        .background(Color(0xFF1C1C1C).copy(alpha = .1f))
-                        .border(px(1), Color(0xFF5A5A5A).copy(alpha = .4f), DetailPillShape)
-                        .padding(horizontal = px(8)),
-            ) {
-                Text(
-                    text = genre,
-                    fontSize = pxSp(12),
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = .3.sp,
-                    color = Color.White,
-                    maxLines = 1,
-                )
-            }
-        }
-    }
+    val text = remember(genres) { genres.take(4).joinToString("  ·  ", transform = ::italianGenre) }
+    Text(text = text, fontSize = pxSp(14), color = AioTokens.Gray300, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
-/** overview: text-base leading-relaxed text-gray-300, at most 4 lines, "More" (muted, medium) to open it all */
+/** overview: text-base leading-relaxed text-gray-300, at most 3 lines, "More" (muted, medium) to open it all */
 @Composable
 fun AioOverview(
     overview: String,
@@ -417,7 +373,7 @@ fun AioOverview(
                 onTextLayout = { cut = it.hasVisualOverflow },
                 fontSize = pxSp(16),
                 lineHeight = pxSp(24),
-                maxLines = 4,
+                maxLines = 3,
                 overflow = TextOverflow.Clip,
             )
             if (cut) Row(

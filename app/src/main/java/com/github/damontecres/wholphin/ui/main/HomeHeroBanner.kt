@@ -340,7 +340,7 @@ fun HomeHeroBanner(
 }
 
 /**
- * hero-meta: text-sm text-gray-200, parts separated by a gray-500 "•": year, ★ score, 🍅 critics, genres
+ * hero-meta: text-sm text-gray-200, parts separated by a gray-500 "•": year, ★ score, genres
  */
 @Composable
 private fun HeroMeta(slide: HeroSlide) {
@@ -350,8 +350,7 @@ private fun HeroMeta(slide: HeroSlide) {
             listOfNotNull(
                 slide.yearText,
                 data.communityRating?.takeIf { it > 0f }?.let { "★ " + String.format(java.util.Locale.ROOT, "%.1f", it) },
-                data.criticRating?.takeIf { it > 0f }?.let { "\uD83C\uDF45 ${it.toInt()}%" },
-                data.genres?.take(3)?.takeIf { it.isNotEmpty() }?.joinToString(", "),
+                data.genres?.take(3)?.takeIf { it.isNotEmpty() }?.joinToString(", ", transform = ::italianGenre),
             )
         }
     if (parts.isEmpty()) return

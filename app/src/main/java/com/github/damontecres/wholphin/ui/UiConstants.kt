@@ -57,6 +57,8 @@ val DetailItemFields =
         ItemFields.MEDIA_SOURCE_COUNT,
         ItemFields.CAN_DELETE,
         ItemFields.PRIMARY_IMAGE_ASPECT_RATIO,
+        // "Su disco" in the details meta row (isOnDisk)
+        ItemFields.PATH,
     )
 
 /**

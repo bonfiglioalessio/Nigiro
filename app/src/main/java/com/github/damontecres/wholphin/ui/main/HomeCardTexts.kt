@@ -40,11 +40,40 @@ fun remainingLabel(
     return "$time rimasti"
 }
 
-/** "2021 · ★ 7.8 · 🍅 83% · 2 h 35 min · PG-13", skipping what is missing */
+/**
+ * The Italian TMDB name of a genre that came in English (items whose metadata was fetched in English, like files
+ * downloaded to disk, and TMDB's TV genres, English in Italian too); anything else unchanged
+ */
+fun italianGenre(name: String): String = ItalianGenres[name.lowercase()] ?: name
+
+private val ItalianGenres =
+    mapOf(
+        "action" to "Azione",
+        "adventure" to "Avventura",
+        "animation" to "Animazione",
+        "comedy" to "Commedia",
+        "documentary" to "Documentario",
+        "drama" to "Dramma",
+        "family" to "Famiglia",
+        "history" to "Storia",
+        "music" to "Musica",
+        "mystery" to "Mistero",
+        "science fiction" to "Fantascienza",
+        "sci-fi" to "Fantascienza",
+        "tv movie" to "Film TV",
+        "war" to "Guerra",
+        // TV genres, which TMDB leaves in English in Italian too
+        "action & adventure" to "Azione e avventura",
+        "sci-fi & fantasy" to "Fantascienza e fantasy",
+        "war & politics" to "Guerra e politica",
+        "kids" to "Bambini",
+        "news" to "Notizie",
+    )
+
+/** "2021 · ★ 7.8 · 2 h 35 min · PG-13", skipping what is missing: only the community score, no critics */
 fun cardMeta(
     year: Int?,
     communityRating: Float?,
-    criticRating: Float?,
     runTimeTicks: Long?,
     officialRating: String?,
 ): String {
@@ -59,7 +88,6 @@ fun cardMeta(
     return listOfNotNull(
         year?.toString(),
         communityRating?.takeIf { it > 0f }?.let { String.format(Locale.ITALIAN, "★ %.1f", it).replace(',', '.') },
-        criticRating?.takeIf { it > 0f }?.let { "🍅 ${it.toInt()}%" },
         runtime,
         officialRating?.takeIf { it.isNotBlank() },
     ).joinToString(" · ")

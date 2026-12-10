@@ -1,5 +1,14 @@
 package com.github.damontecres.wholphin.ui.cards
 
+import org.jellyfin.sdk.model.api.BaseItemDto
+import androidx.compose.foundation.layout.Spacer
+import java.util.Locale
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.res.stringResource
+import com.github.damontecres.wholphin.R
+import com.github.damontecres.wholphin.ui.AioIcons
+import com.github.damontecres.wholphin.ui.main.italianGenre
+import com.github.damontecres.wholphin.ui.detail.movie.aioDuration
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
@@ -37,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -54,13 +64,13 @@ import androidx.compose.ui.zIndex
 import androidx.tv.material3.Border
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
+import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.github.damontecres.wholphin.data.model.BaseItem
 import com.github.damontecres.wholphin.ui.AspectRatios
 import com.github.damontecres.wholphin.ui.LocalImageUrlService
-import com.github.damontecres.wholphin.ui.main.cardMeta
 import com.github.damontecres.wholphin.ui.theme.AioTokens
 import org.jellyfin.sdk.model.api.ImageType
 import kotlin.math.roundToInt
@@ -263,7 +273,7 @@ private fun PosterCardColumn(
             ) {
                 // Kept under the expanded card too, so the poster is still there when focus leaves (no reload flash)
                 Box(modifier = Modifier.size(posterWidth, cardHeight)) {
-                    PosterContent(item, posterWidth, cardHeight, onDisk, showFavorite)
+                    PosterContent(item, posterWidth, cardHeight)
                     // poster-card-shade: bg-black/20 while focused
                     AioFocusShade(visible = focused && !expanded, alpha = .2f)
                 }
@@ -271,6 +281,7 @@ private fun PosterCardColumn(
             if (expanded && item != null) {
                 ExpandedCardOverlay(
                     item = item,
+                    onDisk = onDisk,
                     wideWidth = wideWidth,
                     cardHeight = cardHeight,
                     posterWidth = posterWidth,
@@ -291,29 +302,166 @@ private fun PosterCardColumn(
             } else {
                 Modifier
             }
-        // poster-card-text: text-sm font-medium, then text-xs muted
-        Text(
-            text = item?.title ?: item?.name.orEmpty(),
-            fontSize = pxSp(14),
-            fontWeight = FontWeight.Medium,
-            color = AioTokens.Foreground,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = textMod.padding(horizontal = px(2)),
-        )
-        data?.productionYear?.let { year ->
-            Text(
-                text = year.toString(),
-                fontSize = pxSp(12),
-                color = AioTokens.Muted,
-                maxLines = 1,
-                modifier = textMod.padding(horizontal = px(2)),
+        // Title and the title's own data. The artwork stays clean: ♥ and ✓ are in the texts, at the right of
+        // "year · ★ score" on the poster, and before the score (centred on the two lines) on the expanded card
+        val score = data?.communityRating?.takeIf { it > 0f && expanded }
+        val favorite = showFavorite && data?.userData?.isFavorite == true
+        val watched = isFullyWatched(data)
+        val footerFavorite = expanded && favorite
+        val footerWatched = expanded && watched
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = textMod.fillMaxWidth(),
+        ) {
+            Column(Modifier.weight(1f)) {
+                // poster-card-text: text-sm font-medium, then text-xs muted
+                Text(
+                    text = item?.title ?: item?.name.orEmpty(),
+                    fontSize = pxSp(14),
+                    fontWeight = FontWeight.Medium,
+                    color = AioTokens.Foreground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = px(2)),
+                )
+                PosterInfoLine(data, expanded, favorite = favorite && !expanded, watched = watched && !expanded)
+            }
+            if (score != null || footerFavorite || footerWatched) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(FooterMarkSpacing),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(start = px(10), end = px(4)),
+                ) {
+                    StatusIcons(favorite = footerFavorite, watched = footerWatched, heartSize = px(16))
+                    score?.let {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(px(4)),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(text = "★", fontSize = pxSp(15), color = ScoreYellow)
+                            Text(
+                                text = remember(it) { String.format(Locale.ROOT, "%.1f", it) },
+                                fontSize = pxSp(15),
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * "2025 · ★ 7.3", then ♥ ✓ at the right; expanded only the year, the score and the marks move to the right of the
+ * texts
+ */
+@Composable
+private fun PosterInfoLine(
+    data: BaseItemDto?,
+    expanded: Boolean,
+    favorite: Boolean,
+    watched: Boolean,
+) {
+    val year = data?.productionYear
+    val score = data?.communityRating?.takeIf { it > 0f && !expanded }
+    // Always drawn, also empty: every card keeps the same height
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .height(px(18))
+                .padding(horizontal = px(2)),
+    ) {
+        // Takes the room the marks leave and is clipped there, so it never runs into them
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(px(6)),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.weight(1f).clipToBounds(),
+        ) {
+            var parts = 0
+
+            @Composable
+            fun Dot() {
+                if (parts++ > 0) Text(text = "·", fontSize = pxSp(12), color = AioTokens.Muted)
+            }
+            year?.let {
+                Dot()
+                Text(text = it.toString(), fontSize = pxSp(12), color = AioTokens.Muted, maxLines = 1, softWrap = false)
+            }
+            score?.let {
+                Dot()
+                Text(text = "★", fontSize = pxSp(12), color = ScoreYellow)
+                Text(
+                    text = remember(it) { String.format(Locale.ROOT, "%.1f", it) },
+                    fontSize = pxSp(12),
+                    color = AioTokens.Foreground,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
+        }
+        if (favorite || watched) {
+            StatusIcons(
+                favorite = favorite,
+                watched = watched,
+                heartSize = px(14),
+                spacing = px(5),
+                modifier = Modifier.padding(start = px(6)),
             )
         }
     }
 }
 
+/**
+ * ♥ favourite and ✓ watched as flat icons, only those that apply. The check path is lower and thinner than the
+ * heart's, so it is drawn a bit larger for the same optical size
+ */
+@Composable
+private fun StatusIcons(
+    favorite: Boolean,
+    watched: Boolean,
+    heartSize: Dp,
+    modifier: Modifier = Modifier,
+    spacing: Dp = FooterMarkSpacing,
+) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(spacing),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier,
+    ) {
+        if (favorite) {
+            Icon(AioIcons.HeartFilled, contentDescription = null, tint = FooterFavoriteColor, modifier = Modifier.size(heartSize))
+        }
+        if (watched) {
+            Icon(AioIcons.Check, contentDescription = null, tint = FooterWatchedColor, modifier = Modifier.size(heartSize * 1.2f))
+        }
+    }
+}
+
 private val NoOverlayOffset: () -> Int = { 0 }
+
+private val ScoreYellow = Color(0xFFFACC15)
+
+// Status marks under the cards (poster and expanded), next to the score
+private val FooterFavoriteColor = Color(0xFFE5484D)
+private val FooterWatchedColor = Color(0xFFE5E5E5)
+private val FooterMarkSpacing = px(9)
+
+// Expanded card: focus border, rating box, text block
+private val ExpandedBorderColor = Color(0xFFE8E8E8)
+private val ExpandedBorderWidth = px(2)
+private val ExpandedContentPadding = px(16)
+private val RatingBoxShape = RoundedCornerShape(px(4))
+
+/** Played to the end: a partly watched item shows its progress bar instead */
+private fun isFullyWatched(data: BaseItemDto?): Boolean {
+    val playPercent = data?.userData?.playedPercentage ?: 0.0
+    return data?.userData?.played == true && (playPercent <= 0 || playPercent >= 100)
+}
+
 
 private const val PREFETCH_DELAY_MS = 250L
 private const val EXPANDED_FADE_MS = 180
@@ -380,6 +528,7 @@ private fun noCardBorder() =
 @Composable
 private fun ExpandedCardOverlay(
     item: BaseItem,
+    onDisk: Boolean,
     wideWidth: Dp,
     cardHeight: Dp,
     posterWidth: Dp,
@@ -398,10 +547,10 @@ private fun ExpandedCardOverlay(
                         placeable.place(offsetXProvider(), 0)
                     }
                 }.clip(shape)
-                .border(AioTokens.TvRingWidth, AioTokens.Ring, shape)
+                .border(ExpandedBorderWidth, ExpandedBorderColor, shape)
                 .testTag("expanded_poster_overlay"),
     ) {
-        ExpandedContent(item, wideWidth, cardHeight, posterWidth)
+        ExpandedContent(item, onDisk, wideWidth, cardHeight, posterWidth)
     }
 }
 
@@ -436,11 +585,8 @@ private fun PosterContent(
     item: BaseItem?,
     width: Dp,
     height: Dp,
-    onDisk: Boolean,
-    showFavorite: Boolean,
 ) {
     val candidates = rememberPosterCandidates(item, height)
-    val played = item?.data?.userData?.played == true
     val playPercent = item?.data?.userData?.playedPercentage ?: 0.0
     Box(modifier = Modifier.fillMaxSize()) {
         ResilientCardImage(
@@ -450,20 +596,6 @@ private fun PosterContent(
             modifier = Modifier.fillMaxSize(),
             fallback = { NameFallback(item?.name) },
         )
-        // No unwatched-episodes count: the details page shows the episodes
-        if (played && (playPercent <= 0 || playPercent >= 100)) {
-            AioWatchedMark()
-        }
-        if (showFavorite && item?.data?.userData?.isFavorite == true) {
-            AioFavoriteMark()
-        }
-        if (onDisk) {
-            OnDiskCardBadge(
-                Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(px(6)),
-            )
-        }
         AioProgressBar(playPercent)
     }
 }
@@ -471,6 +603,7 @@ private fun PosterContent(
 @Composable
 private fun ExpandedContent(
     item: BaseItem,
+    onDisk: Boolean,
     width: Dp,
     height: Dp,
     posterWidth: Dp,
@@ -496,23 +629,25 @@ private fun ExpandedContent(
         remember(item.id, data.imageTags) {
             expandedLogoUrl(item, imageUrlService)?.let { logoRequest(context, it).newBuilder().crossfade(EXPANDED_FADE_MS).build() }
         }
-    val meta =
-        remember(item.id) {
-            cardMeta(
-                year = data.productionYear,
-                communityRating = data.communityRating,
-                criticRating = data.criticRating,
-                runTimeTicks = data.runTimeTicks,
-                officialRating = data.officialRating,
-            )
-        }
-    val genres = remember(item.id) { data.genres?.take(3)?.joinToString(" · ") }
-    val scrim =
+    // 1h 36m · [PG] · "Su disco": the year is under the card, with the title
+    val duration = remember(item.id) { aioDuration(data.runTimeTicks) }
+    val rating = data.officialRating?.takeIf { it.isNotBlank() }
+    val genres = remember(item.id) { data.genres?.take(3)?.joinToString(" · ", transform = ::italianGenre) }
+    // Two scrims: from the bottom up to ~62% of the height, and from the left edge to ~58% of the width, so logo,
+    // meta and overview are readable while the right side of the backdrop stays bright
+    val bottomScrim =
         remember {
             Brush.verticalGradient(
-                0f to Color.Transparent,
-                .35f to Color.Black.copy(alpha = .25f),
-                1f to Color.Black.copy(alpha = .9f),
+                .38f to Color.Transparent,
+                .7f to Color.Black.copy(alpha = .6f),
+                1f to Color.Black.copy(alpha = .92f),
+            )
+        }
+    val leftScrim =
+        remember {
+            Brush.horizontalGradient(
+                0f to Color.Black.copy(alpha = .6f),
+                .58f to Color.Transparent,
             )
         }
     Box(
@@ -540,14 +675,15 @@ private fun ExpandedContent(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .background(scrim),
+                    .background(leftScrim)
+                    .background(bottomScrim),
         )
         Column(
-            verticalArrangement = Arrangement.spacedBy(px(4), Alignment.Bottom),
+            verticalArrangement = Arrangement.Bottom,
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .padding(horizontal = px(18), vertical = px(16)),
+                    .padding(ExpandedContentPadding),
         ) {
             var logoFailed by remember(logoRequest) { mutableStateOf(false) }
             if (logoRequest != null && !logoFailed) {
@@ -559,7 +695,7 @@ private fun ExpandedContent(
                     onError = { logoFailed = true },
                     modifier =
                         Modifier
-                            .padding(bottom = px(6))
+                            .padding(bottom = px(10))
                             .fillMaxWidth(.6f)
                             .height(height * .26f),
                 )
@@ -571,14 +707,56 @@ private fun ExpandedContent(
                     color = Color.White,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(bottom = px(6)),
+                    modifier = Modifier.padding(bottom = px(10)),
                 )
             }
-            if (meta.isNotEmpty()) {
-                Text(text = meta, fontSize = pxSp(12), color = Color.White.copy(alpha = .9f), maxLines = 1)
+            val metaColor = Color.White.copy(alpha = .9f)
+            if (duration != null || rating != null || onDisk) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(px(6)),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    var parts = 0
+
+                    @Composable
+                    fun Dot() {
+                        if (parts++ > 0) Text(text = "·", fontSize = pxSp(12), color = metaColor)
+                    }
+                    duration?.let {
+                        Dot()
+                        Text(text = it, fontSize = pxSp(12), color = metaColor, maxLines = 1)
+                    }
+                    rating?.let {
+                        Dot()
+                        RatingBox(it)
+                    }
+                    if (onDisk) {
+                        Dot()
+                        Icon(
+                            AioIcons.HddOutline,
+                            contentDescription = null,
+                            tint = AioTokens.Brand,
+                            modifier = Modifier.size(px(14)),
+                        )
+                        Text(
+                            text = stringResource(R.string.on_disk),
+                            fontSize = pxSp(12),
+                            fontWeight = FontWeight.Medium,
+                            color = AioTokens.Brand,
+                            maxLines = 1,
+                        )
+                    }
+                }
             }
             genres?.takeIf { it.isNotEmpty() }?.let {
-                Text(text = it, fontSize = pxSp(12), color = Color.White.copy(alpha = .7f), maxLines = 1)
+                // Lighter than the line above and close to it: one meta block
+                Text(
+                    text = it,
+                    fontSize = pxSp(12),
+                    color = Color.White.copy(alpha = .68f),
+                    maxLines = 1,
+                    modifier = Modifier.padding(top = px(3)),
+                )
             }
             data.overview?.takeIf { it.isNotBlank() }?.let {
                 Text(
@@ -588,21 +766,33 @@ private fun ExpandedContent(
                     color = Color.White.copy(alpha = .85f),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    // Overview set apart from the meta lines above
-                    modifier = Modifier.padding(top = px(6)),
+                    // Overview set apart from the meta block above
+                    modifier = Modifier.padding(top = px(9)),
                 )
             }
         }
-        // Same watched check as the poster, so it doesn't disappear when the card expands
-        val playPercent = data.userData?.playedPercentage ?: 0.0
-        if (data.userData?.played == true && (playPercent <= 0 || playPercent >= 100)) {
-            AioWatchedMark()
-        }
-        AioProgressBar(playPercent)
+        // No status marks on the artwork: ♥ and ✓ are under the card, next to the score
+        AioProgressBar(data.userData?.playedPercentage ?: 0.0)
     }
 }
 
 
+
+/** The age rating in a flat outlined box, so it doesn't read as one more "·" item */
+@Composable
+private fun RatingBox(rating: String) {
+    Text(
+        text = rating,
+        fontSize = pxSp(10.5),
+        fontWeight = FontWeight.Medium,
+        color = Color.White.copy(alpha = .9f),
+        maxLines = 1,
+        modifier =
+            Modifier
+                .border(px(1), Color.White.copy(alpha = .28f), RatingBoxShape)
+                .padding(horizontal = px(5), vertical = px(1)),
+    )
+}
 
 @Composable
 private fun BoxScope.NameFallback(name: String?) {
