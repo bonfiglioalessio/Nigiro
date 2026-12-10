@@ -213,9 +213,14 @@ fun HomePage(
                 remember {
                     { clickedPosition: RowColumn, item: BaseItem ->
                         position = clickedPosition
-                        if (currentHomePrefs.clickToPlay &&
+                        val seriesId = item.data.seriesId
+                        if (item.isUnreleased() && item.type == BaseItemKind.EPISODE && seriesId != null) {
+                            // Not aired yet: the show's details (seasons, air date) instead of a dead-end episode
+                            viewModel.navigationManager.navigateTo(Destination.MediaItem(seriesId, BaseItemKind.SERIES))
+                        } else if (currentHomePrefs.clickToPlay &&
                             currentHomeRows.getOrNull(clickedPosition.row)?.isContinueWatchingNextUp == true &&
-                            item.playable
+                            item.playable &&
+                            !item.isUnreleased()
                         ) {
                             viewModel.versionPicker.play(item, item.playbackPosition)
                         } else {
