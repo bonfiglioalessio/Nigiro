@@ -140,6 +140,7 @@
     <string name="skip_segment_preview">Salta Anteprima</string>
     <string name="skip_segment_intro">Salta Intro</string>
     <string name="played">Riprodotto</string>
+    <string name="watched_badge">Visto</string>
     <string name="filter">Filtra</string>
     <string name="year">Anno</string>
     <string name="decade">Decennio</string>

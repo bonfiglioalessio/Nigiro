@@ -53,11 +53,47 @@ internal fun aioCardBorder(shape: Shape) =
         pressedBorder = Border(BorderStroke(px(3), AioTokens.Ring), shape = shape),
     )
 
-/** Watched: a small dark glass circle with a white check, top right (quieter than a brand-coloured disc) */
+/** Watched: a solid accent disc with a dark check, top right, readable on dark and light posters alike */
 @Composable
 internal fun BoxScope.AioWatchedMark() {
-    CardMark(Alignment.TopEnd) {
-        Icon(AioIcons.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(px(16)))
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier =
+            Modifier
+                .align(Alignment.TopEnd)
+                .padding(px(8))
+                .size(px(28))
+                .clip(CircleShape)
+                .background(AioTokens.Brand)
+                .border(px(1.5), Color.Black.copy(alpha = .35f), CircleShape),
+    ) {
+        Icon(AioIcons.Check, contentDescription = null, tint = AioTokens.OnBrand, modifier = Modifier.size(px(18)))
+    }
+}
+
+/** "✓ Visto" pill in the accent colour, for the detail meta row and the expanded card */
+@Composable
+fun AioWatchedBadge(
+    fontSize: Int = 13,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(px(4)),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier =
+            modifier
+                .clip(RoundedCornerShape(50))
+                .background(AioTokens.Brand)
+                .padding(start = px(6), end = px(9), top = px(2), bottom = px(2)),
+    ) {
+        Icon(AioIcons.Check, contentDescription = null, tint = AioTokens.OnBrand, modifier = Modifier.size(px(fontSize + 3)))
+        Text(
+            text = stringResource(R.string.watched_badge),
+            fontSize = pxSp(fontSize),
+            fontWeight = FontWeight.SemiBold,
+            color = AioTokens.OnBrand,
+            maxLines = 1,
+        )
     }
 }
 

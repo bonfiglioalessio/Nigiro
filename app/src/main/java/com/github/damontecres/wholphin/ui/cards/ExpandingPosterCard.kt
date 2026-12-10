@@ -519,7 +519,12 @@ private fun ExpandedContent(
                 )
             }
         }
-        AioProgressBar(data.userData?.playedPercentage ?: 0.0)
+        // Same watched check as the poster, so it doesn't disappear when the card expands
+        val playPercent = data.userData?.playedPercentage ?: 0.0
+        if (data.userData?.played == true && (playPercent <= 0 || playPercent >= 100)) {
+            AioWatchedMark()
+        }
+        AioProgressBar(playPercent)
     }
 }
 

@@ -1,5 +1,6 @@
 package com.github.damontecres.wholphin.ui.detail.movie
 
+import com.github.damontecres.wholphin.ui.cards.AioWatchedBadge
 import com.github.damontecres.wholphin.ui.theme.px
 import com.github.damontecres.wholphin.ui.AioIcons
 import com.github.damontecres.wholphin.ui.FaGlyph
@@ -279,8 +280,9 @@ fun AioMetaRow(movie: BaseItem) {
     val runtime = remember(data.runTimeTicks) { aioDuration(data.runTimeTicks) }
     val score = data.communityRating?.takeIf { it > 0f }?.let { String.format(Locale.ROOT, "%.1f", it) }
     val critics = data.criticRating?.takeIf { it > 0f }?.let { "\uD83C\uDF45 ${it.toInt()}%" }
+    val watched = data.userData?.played == true
     val count = listOfNotNull(year, ageRating, runtime, score, critics).size
-    if (count == 0) return
+    if (count == 0 && !watched) return
     var drawn = 0
     @Composable
     fun Separator() {
@@ -290,6 +292,8 @@ fun AioMetaRow(movie: BaseItem) {
         horizontalArrangement = Arrangement.spacedBy(px(10)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // First thing in the row, in the accent colour: watched must read at a glance
+        if (watched) AioWatchedBadge()
         year?.let {
             Separator()
             MetaText(it)
@@ -479,12 +483,19 @@ fun AioIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     activeTint: Color? = null,
+    // Active state as a solid disc (activeTint background, dark icon) instead of a faint tinted one
+    activeFilled: Boolean = false,
     // A FontAwesome glyph instead of [icon], for icons the bundled Material set lacks (eg shuffle)
     glyph: String? = null,
 ) {
     val circle = CircleShape
-    val tint = activeTint ?: Color(0xFFE1E1E1)
-    val container = activeTint?.copy(alpha = .12f) ?: Color.White.copy(alpha = .1f)
+    val filled = activeFilled && activeTint != null
+    val tint = if (filled) AioTokens.OnBrand else activeTint ?: Color(0xFFE1E1E1)
+    val container =
+        when {
+            filled -> activeTint!!
+            else -> activeTint?.copy(alpha = .12f) ?: Color.White.copy(alpha = .1f)
+        }
     Button(
         onClick = onClick,
         shape = ButtonDefaults.shape(circle),
@@ -492,8 +503,8 @@ fun AioIconButton(
             ButtonDefaults.colors(
                 containerColor = container,
                 contentColor = tint,
-                focusedContainerColor = activeTint?.copy(alpha = .2f) ?: Color.White.copy(alpha = .2f),
-                focusedContentColor = activeTint ?: Color.White,
+                focusedContainerColor = if (filled) activeTint!! else activeTint?.copy(alpha = .2f) ?: Color.White.copy(alpha = .2f),
+                focusedContentColor = if (filled) AioTokens.OnBrand else activeTint ?: Color.White,
                 pressedContainerColor = container,
                 pressedContentColor = tint,
             ),
@@ -572,8 +583,9 @@ fun AioActions(
             icon = AioIcons.Check,
             contentDescription = stringResource(if (watched) R.string.mark_unwatched else R.string.mark_watched),
             onClick = onWatched,
-            // primary-subtle when watched
+            // Solid accent disc when watched, so the state is obvious next to the plain buttons
             activeTint = if (watched) AioTokens.Brand else null,
+            activeFilled = watched,
             modifier = focusMod,
         )
         AioIconButton(
