@@ -356,8 +356,6 @@ fun MovieDetailsContent(
     val crew = remember(castAndCrew) { crewEntries(castAndCrew.second, ::crewJobName) }
     val background = MaterialTheme.colorScheme.background
     val screenHeight = LocalConfiguration.current.screenHeightDp.dp
-    // item-body (lg): pt-[26vh], pl-0 (right after the sidebar), pr-10, space-y-12
-    val headerTop = screenHeight * .27f
     val contentStart = 0.dp
 
     val listState = rememberLazyListState()
@@ -395,25 +393,19 @@ fun MovieDetailsContent(
                 .bleedHorizontally(PageToSidebarGap, 0.dp),
     ) {
         item(key = "header") {
-            Box(modifier = Modifier.fillMaxWidth()) {
-                // item-header: flex-row items-end gap-8
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(px(32)),
-                    verticalAlignment = Alignment.Bottom,
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .bringIntoViewRequester(bringIntoViewRequester)
-                            .padding(start = contentStart, end = px(40), top = headerTop),
-                ) {
-                    // max-w-3xl space-y-4
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(px(16)),
-                        modifier = Modifier.widthIn(max = px(768)),
-                    ) {
-                        AioTitle(movie, preferences.appPreferences.interfacePreferences.showLogos)
-                        AioMetaRow(movie)
-                        dto.genres?.takeIf { it.isNotEmpty() }?.let { AioGenres(it) }
+            AioHero(
+                item = movie,
+                minHeight = screenHeight - DetailFoldPeek,
+                modifier =
+                    Modifier
+                        .bringIntoViewRequester(bringIntoViewRequester)
+                        .padding(start = contentStart),
+            ) {
+                        AioTitleBlock(movie, preferences.appPreferences.interfacePreferences.showLogos)
+                        AioMetaBlock {
+                            AioMetaRow(movie)
+                            dto.genres?.takeIf { it.isNotEmpty() }?.let { AioGenres(it) }
+                        }
                         dto.overview?.takeIf { it.isNotBlank() }?.let { overview ->
                             AioOverview(
                                 overview = overview,
@@ -448,8 +440,6 @@ fun MovieDetailsContent(
                                 scope.launch(ExceptionHandler()) { bringIntoViewRequester.bringIntoView() }
                             },
                         )
-                    }
-                }
             }
         }
         if (cast.isNotEmpty()) {

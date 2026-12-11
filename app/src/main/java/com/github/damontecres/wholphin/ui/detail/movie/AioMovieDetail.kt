@@ -1,5 +1,11 @@
 package com.github.damontecres.wholphin.ui.detail.movie
 
+import kotlin.math.roundToInt
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.text.TextStyle
 import com.github.damontecres.wholphin.ui.main.italianGenre
 import com.github.damontecres.wholphin.ui.main.isOnDisk
 import com.github.damontecres.wholphin.ui.theme.px
@@ -47,6 +53,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -131,20 +141,21 @@ fun AioDetailBackdrop(
         remember(background) {
             Brush.horizontalGradient(0f to background, 0.15f to background.copy(alpha = 0f))
         }
+    // Behind the poster and the texts, gone past ~60% of the width: the right side stays bright
     val sideShade =
         remember(background) {
             Brush.horizontalGradient(
-                0f to background,
-                0.4f to background.copy(alpha = 0.6f),
-                1f to background.copy(alpha = 0f),
+                0f to background.copy(alpha = .95f),
+                0.34f to background.copy(alpha = .78f),
+                0.66f to background.copy(alpha = 0f),
             )
         }
-    // bottom: h-3/4 from-background via-background/70 to-transparent
+    // From the bottom (the fold, solid) up to ~58% of the screen's height (the backdrop is 85% of it)
     val bottomShade =
         remember(background) {
             Brush.verticalGradient(
-                0.25f to background.copy(alpha = 0f),
-                0.625f to background.copy(alpha = 0.7f),
+                0.48f to background.copy(alpha = 0f),
+                0.78f to background.copy(alpha = 0.75f),
                 1f to background,
             )
         }
@@ -181,6 +192,122 @@ fun AioDetailBackdrop(
     }
 }
 
+/** A soft shadow under the hero's texts: they stay apart from bright or saturated backdrops */
+private val HeroShadow = TextStyle(shadow = Shadow(Color.Black.copy(alpha = .6f), Offset(0f, 2f), blurRadius = 10f))
+
+/** The theme's text style with [HeroShadow] on top, so letter spacing and font stay the theme's */
+val HeroTextStyle: TextStyle
+    @Composable get() = androidx.tv.material3.LocalTextStyle.current.merge(HeroShadow)
+
+/** The detail poster: 2:3, the Home cards' corners, a soft shadow to lift it off the backdrop */
+@Composable
+fun AioPoster(
+    item: BaseItem,
+    modifier: Modifier = Modifier,
+) {
+    val imageUrlService = LocalImageUrlService.current
+    val context = LocalContext.current
+    val request =
+        remember(item.id) {
+            imageUrlService.getItemImageUrl(item, ImageType.PRIMARY, fillWidth = 384)?.let {
+                ImageRequest
+                    .Builder(context)
+                    .data(it)
+                    .size(384, 576)
+                    .build()
+            }
+        }
+    val shape = DetailPosterShape
+    Box(
+        modifier =
+            modifier
+                .width(px(224))
+                .aspectRatio(2f / 3f)
+                .shadow(px(24), shape, ambientColor = Color.Black, spotColor = Color.Black)
+                .clip(shape)
+                .background(AioTokens.Gray900)
+                .border(px(1), Color.White.copy(alpha = .1f), shape),
+    ) {
+        if (request != null) {
+            AsyncImage(
+                model = request,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
+}
+
+/** The tagline right under the logo: italic, white 88%, at most 2 lines */
+@Composable
+fun AioTagline(text: String) {
+    Text(
+        text = text,
+        fontSize = pxSp(16),
+        lineHeight = pxSp(22),
+        fontStyle = FontStyle.Italic,
+        color = Color.White.copy(alpha = .88f),
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        style = HeroTextStyle,
+    )
+}
+
+/**
+ * Room the hero leaves at the bottom of the first screen: the gap to the next section and that section's title, so
+ * only "Cast" / "Episodi" peeks in as an invitation to scroll, with no faces or cards cut in half
+ */
+val DetailFoldPeek = px(48) + px(28) + px(12)
+
+/**
+ * The detail hero in 2 columns, at least [minHeight] tall and bottom-aligned: the poster on the left, the texts and
+ * the actions ([texts]) on its right
+ */
+@Composable
+fun AioHero(
+    item: BaseItem,
+    minHeight: Dp,
+    modifier: Modifier = Modifier,
+    texts: @Composable ColumnScope.() -> Unit,
+) {
+    Box(
+        contentAlignment = Alignment.BottomStart,
+        modifier = modifier.fillMaxWidth().heightIn(min = minHeight),
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(px(40)),
+            verticalAlignment = Alignment.Bottom,
+            modifier = Modifier.padding(end = px(40), top = px(48)),
+        ) {
+            AioPoster(item)
+            Column(
+                verticalArrangement = Arrangement.spacedBy(px(16)),
+                modifier = Modifier.widthIn(max = px(768)),
+                content = texts,
+            )
+        }
+    }
+}
+
+/** Logo (or title) with the tagline right below it */
+@Composable
+fun AioTitleBlock(
+    item: BaseItem,
+    showLogo: Boolean,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(px(10))) {
+        AioTitle(item, showLogo)
+        item.data.taglines?.firstOrNull()?.takeIf { it.isNotBlank() }?.let { AioTagline(it) }
+    }
+}
+
+/** The meta line and the genres close together, one block apart from the overview */
+@Composable
+fun AioMetaBlock(content: @Composable ColumnScope.() -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(px(8)), content = content)
+}
+
 /** item-logo (lg:max-h-32, max-w min(26rem, 85%)) or item-title (lg:text-5xl bold) */
 @Composable
 fun AioTitle(
@@ -202,7 +329,26 @@ fun AioTitle(
             contentScale = ContentScale.Fit,
             alignment = Alignment.BottomStart,
             onError = { logoFailed = true },
-            modifier = Modifier.size(width = px(416), height = px(128)),
+            modifier =
+                Modifier
+                    .size(width = px(416), height = px(128))
+                    // A dark halo behind the logo for bright backdrops: images can't take a text shadow
+                    .drawBehind {
+                        val center = Offset(size.width * .42f, size.height * .6f)
+                        val radius = size.width * .62f
+                        scale(1f, .55f, pivot = center) {
+                            drawCircle(
+                                Brush.radialGradient(
+                                    0f to Color.Black.copy(alpha = .42f),
+                                    1f to Color.Transparent,
+                                    center = center,
+                                    radius = radius,
+                                ),
+                                radius = radius,
+                                center = center,
+                            )
+                        }
+                    },
         )
     } else {
         Text(
@@ -213,6 +359,7 @@ fun AioTitle(
             color = Color.White,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
+            style = HeroTextStyle,
         )
     }
 }
@@ -258,9 +405,10 @@ fun AioMetaRow(movie: BaseItem) {
         remember(runtimeTicks, timeLeft) { aioDuration(runtimeTicks)?.let { rt -> timeLeft?.let { "$rt · $it" } ?: rt } }
     val watchedOn = remember(data.userData?.lastPlayedDate) { data.userData?.lastPlayedDate?.let(::watchedDay) }
     val score = data.communityRating?.takeIf { it > 0f }?.let { String.format(Locale.ROOT, "%.1f", it) }
+    val critic = data.criticRating?.takeIf { it > 0f }?.let { "🍅 ${it.roundToInt()}%" }
     val watched = data.userData?.played == true
     val onDisk = movie.isOnDisk()
-    val count = listOfNotNull(year, ageRating, runtime, score).size
+    val count = listOfNotNull(year, ageRating, runtime, score, critic).size
     if (count == 0 && !watched && !onDisk) return
     var drawn = 0
     @Composable
@@ -291,52 +439,78 @@ fun AioMetaRow(movie: BaseItem) {
                 MetaText(it)
             }
         }
-        // The user's state last, as accent text rather than pills: the ✓ and ♥ buttons below show it too
+        critic?.let {
+            Separator()
+            MetaText(it)
+        }
+        // The user's state last, as inline text rather than pills: the ✓ and ♥ buttons below show it too
         if (watched) {
             Separator()
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(AioIcons.Check, null, tint = AioTokens.Brand, modifier = Modifier.size(px(16)))
-                Spacer(Modifier.width(px(4)))
-                Text(
-                    text = stringResource(R.string.watched_badge) + (watchedOn?.let { " $it" } ?: ""),
-                    fontSize = pxSp(14),
-                    fontWeight = FontWeight.Medium,
-                    color = AioTokens.Brand,
-                    maxLines = 1,
-                )
-            }
+            AioWatchedInline(watchedOn)
         }
         if (onDisk) {
             Separator()
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(AioIcons.HddLine, contentDescription = null, tint = AioTokens.Brand, modifier = Modifier.size(px(17)))
-                Spacer(Modifier.width(px(6)))
-                Text(
-                    text = stringResource(R.string.on_disk),
-                    fontSize = pxSp(14),
-                    fontWeight = FontWeight.Medium,
-                    color = AioTokens.Brand,
-                    maxLines = 1,
-                )
-            }
+            AioOnDiskInline()
         }
+    }
+}
+
+/** "✓ Visto" or "✓ Visto 10 dic": plain text with a check, no pill */
+@Composable
+fun AioWatchedInline(watchedOn: String?) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(AioIcons.Check, null, tint = AioTokens.Brand, modifier = Modifier.size(px(16)))
+        Spacer(Modifier.width(px(4)))
+        Text(
+            text = stringResource(R.string.watched_badge) + (watchedOn?.let { " $it" } ?: ""),
+            fontSize = pxSp(14),
+            fontWeight = FontWeight.Medium,
+            color = AioTokens.Brand,
+            maxLines = 1,
+            style = HeroTextStyle,
+        )
+    }
+}
+
+/** "Su disco" with the line drive of the sidebar's icon set */
+@Composable
+fun AioOnDiskInline() {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(AioIcons.HddLine, contentDescription = null, tint = AioTokens.Brand, modifier = Modifier.size(px(17)))
+        Spacer(Modifier.width(px(6)))
+        Text(
+            text = stringResource(R.string.on_disk),
+            fontSize = pxSp(14),
+            fontWeight = FontWeight.Medium,
+            color = AioTokens.Brand,
+            maxLines = 1,
+            style = HeroTextStyle,
+        )
     }
 }
 
 @Composable
 private fun MetaText(text: String) {
-    Text(text = text, fontSize = pxSp(14), color = AioTokens.Foreground, maxLines = 1)
+    Text(text = text, fontSize = pxSp(14), color = AioTokens.Foreground, maxLines = 1, style = HeroTextStyle)
 }
 
 /** Genres as one quiet line, "Animazione · Commedia · Famiglia": chips were one more row of boxes to read */
 @Composable
 fun AioGenres(genres: List<String>) {
     val text = remember(genres) { genres.take(4).joinToString("  ·  ", transform = ::italianGenre) }
-    Text(text = text, fontSize = pxSp(14), color = AioTokens.Gray300, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    // Dimmer than the meta line above it
+    Text(
+        text = text,
+        fontSize = pxSp(14),
+        color = Color.White.copy(alpha = .68f),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        style = HeroTextStyle,
+    )
 }
 
 /**
- * overview: text-base leading-relaxed text-gray-300, at most 3 lines. When it is longer it ends on a whole word,
+ * overview: text-base leading-relaxed text-gray-300, at most 4 lines. When it is longer it ends on a whole word,
  * "…" and a brighter "Altro" (medium), so it reads as something to open rather than as text cut mid-word
  */
 @Composable
@@ -399,8 +573,8 @@ fun AioOverview(
     }
 }
 
-private const val OVERVIEW_LINES = 3
-private val OverviewMoreColor = Color(0xFFF2F2F2)
+private const val OVERVIEW_LINES = 4
+private val OverviewMoreColor = Color.White.copy(alpha = .9f)
 
 /** The end of the word before [from] (at most [from]), so a cut never splits a word */
 private fun previousWordEnd(

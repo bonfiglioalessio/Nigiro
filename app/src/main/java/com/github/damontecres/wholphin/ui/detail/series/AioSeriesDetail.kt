@@ -190,8 +190,9 @@ fun AioSeasonChip(
         shape = ClickableSurfaceDefaults.shape(shape),
         colors =
             ClickableSurfaceDefaults.colors(
-                containerColor = if (selected) Color.White.copy(alpha = .16f) else Color.Transparent,
-                contentColor = if (selected) Color.White else Color.White.copy(alpha = .7f),
+                // Only the remote's focus is solid white: the selected season is white text in a thin ring
+                containerColor = Color.Transparent,
+                contentColor = if (selected) Color.White else Color.White.copy(alpha = .55f),
                 focusedContainerColor = Color.White,
                 focusedContentColor = AioTokens.Background,
             ),
@@ -199,7 +200,7 @@ fun AioSeasonChip(
             ClickableSurfaceDefaults.border(
                 border =
                     androidx.tv.material3.Border(
-                        BorderStroke(px(1), if (selected) Color.Transparent else Color.White.copy(alpha = .12f)),
+                        BorderStroke(px(1), Color.White.copy(alpha = if (selected) .32f else .1f)),
                         shape = shape,
                     ),
                 focusedBorder = androidx.tv.material3.Border(BorderStroke(px(1), Color.Transparent), shape = shape),
@@ -449,7 +450,7 @@ fun AioEpisodesSection(
     val selectedSeason = seasons.firstOrNull { it?.id == selectedSeasonId }
     Column(verticalArrangement = Arrangement.spacedBy(px(16)), modifier = modifier) {
         com.github.damontecres.wholphin.ui.detail.movie.AioSectionTitle(
-            stringResource(R.string.episodes),
+            stringResource(R.string.seasons_title),
             Modifier.padding(start = contentStart),
         )
         // Coming down from the buttons lands on the season shown, not on whichever poster is under them

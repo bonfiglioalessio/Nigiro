@@ -28,6 +28,7 @@
     <string name="directed_by">Diretto da %1$s</string>
     <string name="enabled">Abilitato</string>
     <string name="episodes">Episodi</string>
+    <string name="seasons_title">Stagioni</string>
     <string name="file_size">Dimensione</string>
     <string name="go_to_series">Vai alla serie</string>
     <string name="hide">Nascondi</string>

@@ -47,6 +47,7 @@
     <string name="enter_server_url">Enter Server IP or URL</string>
     <string name="enter_server_address">Enter server address</string>
     <string name="episodes">Episodes</string>
+    <string name="seasons_title">Seasons</string>
     <string name="error_loading_collection">Error loading collection %1$s</string>
     <string name="external_track">External</string>
     <string name="favorites">Favorites</string>

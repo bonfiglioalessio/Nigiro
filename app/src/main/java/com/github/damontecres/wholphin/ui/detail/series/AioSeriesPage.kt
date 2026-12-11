@@ -1,5 +1,15 @@
 package com.github.damontecres.wholphin.ui.detail.series
 
+import kotlin.math.roundToInt
+import com.github.damontecres.wholphin.ui.detail.movie.HeroTextStyle
+import com.github.damontecres.wholphin.ui.main.isOnDisk
+import com.github.damontecres.wholphin.ui.detail.movie.watchedDay
+import com.github.damontecres.wholphin.ui.detail.movie.AioOnDiskInline
+import com.github.damontecres.wholphin.ui.detail.movie.AioWatchedInline
+import com.github.damontecres.wholphin.ui.detail.movie.DetailFoldPeek
+import com.github.damontecres.wholphin.ui.detail.movie.AioMetaBlock
+import com.github.damontecres.wholphin.ui.detail.movie.AioTitleBlock
+import com.github.damontecres.wholphin.ui.detail.movie.AioHero
 import com.github.damontecres.wholphin.ui.AioIcons
 import com.github.damontecres.wholphin.ui.FaGlyph
 import com.github.damontecres.wholphin.ui.FontAwesome
@@ -111,7 +121,6 @@ fun AioSeriesDetailsContent(
     val dto = series.data
     val background = MaterialTheme.colorScheme.background
     val screenHeight = LocalConfiguration.current.screenHeightDp.dp
-    val headerTop = screenHeight * .27f
     val contentStart = 0.dp
     val bringIntoView = remember { BringIntoViewRequester() }
     val playFocus = remember { FocusRequester() }
@@ -157,23 +166,20 @@ fun AioSeriesDetailsContent(
                     .bleedHorizontally(PageToSidebarGap, 0.dp),
         ) {
             item(key = "header") {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(px(32)),
-                    verticalAlignment = Alignment.Bottom,
+                AioHero(
+                    item = series,
+                    minHeight = screenHeight - DetailFoldPeek,
                     modifier =
                         Modifier
-                            .fillMaxWidth()
                             .bringIntoViewRequester(bringIntoView)
-                            .padding(start = contentStart, end = px(40), top = headerTop),
+                            .padding(start = contentStart),
                 ) {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(px(16)),
-                        modifier = Modifier.widthIn(max = px(768)),
-                    ) {
-                        AioTitle(series, preferences.appPreferences.interfacePreferences.showLogos)
-                        AioSeriesMeta(series, seasonCount = state.seasons.count { it != null && it.data.indexNumber != 0 })
+                        AioTitleBlock(series, preferences.appPreferences.interfacePreferences.showLogos)
+                        AioMetaBlock {
+                            AioSeriesMeta(series, seasonCount = state.seasons.count { it != null && it.data.indexNumber != 0 })
+                            dto.genres?.takeIf { it.isNotEmpty() }?.let { AioGenres(it) }
+                        }
                         state.nextAiring?.let { AioNextAiring(it) }
-                        dto.genres?.takeIf { it.isNotEmpty() }?.let { AioGenres(it) }
                         dto.overview?.takeIf { it.isNotBlank() }?.let { overview ->
                             AioOverview(overview = overview, onMore = overviewOnClick)
                         }
@@ -191,7 +197,6 @@ fun AioSeriesDetailsContent(
                             playFocusRequester = playFocus,
                             onFocused = { scope.launch(ExceptionHandler()) { bringIntoView.bringIntoView() } },
                         )
-                    }
                 }
             }
             if (state.seasons.isNotEmpty()) {
@@ -260,7 +265,7 @@ fun AioSeriesDetailsContent(
     }
 }
 
-/** item-meta for a show: years • [age rating] • N seasons • ★ score • status */
+/** item-meta for a show: years • [age rating] • N seasons • ★ score • status • ✓ Visto • Su disco */
 @Composable
 private fun AioSeriesMeta(
     series: BaseItem,
@@ -276,13 +281,18 @@ private fun AioSeriesMeta(
                 data.officialRating?.takeIf { it.isNotBlank() }?.let { "r:$it" },
                 seasons?.let { "c:" + if (it == 1) "1 stagione" else "$it stagioni" },
                 data.communityRating?.takeIf { it > 0f }?.let { "s:" + String.format(Locale.ROOT, "%.1f", it) },
+                data.criticRating?.takeIf { it > 0f }?.let { "t:🍅 ${it.roundToInt()}%" },
                 seriesStatus(series)?.let { "t:$it" },
             )
         }
-    if (parts.isEmpty()) return
+    val watched = data.userData?.played == true
+    val watchedOn = remember(data.userData?.lastPlayedDate) { data.userData?.lastPlayedDate?.let(::watchedDay) }
+    val onDisk = remember(series.id, data.path) { series.isOnDisk() }
+    if (parts.isEmpty() && !watched && !onDisk) return
     Row(horizontalArrangement = Arrangement.spacedBy(px(10)), verticalAlignment = Alignment.CenterVertically) {
+        val separator = @Composable { Text(text = "•", fontSize = pxSp(14), color = Color(0xFF5A5A5A)) }
         parts.forEachIndexed { index, part ->
-            if (index > 0) Text(text = "•", fontSize = pxSp(14), color = Color(0xFF5A5A5A))
+            if (index > 0) separator()
             val value = part.substring(2)
             when (part[0]) {
                 'r' -> {
@@ -293,14 +303,23 @@ private fun AioSeriesMeta(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(AioIcons.Star, null, tint = Color(0xFFFACC15), modifier = Modifier.size(px(16)))
                         Spacer(Modifier.width(px(4)))
-                        Text(text = value, fontSize = pxSp(14), color = AioTokens.Foreground)
+                        Text(text = value, fontSize = pxSp(14), color = AioTokens.Foreground, style = HeroTextStyle)
                     }
                 }
 
                 else -> {
-                    Text(text = value, fontSize = pxSp(14), color = AioTokens.Foreground)
+                    Text(text = value, fontSize = pxSp(14), color = AioTokens.Foreground, style = HeroTextStyle)
                 }
             }
+        }
+        // The user's state last, like the movie page
+        if (watched) {
+            if (parts.isNotEmpty()) separator()
+            AioWatchedInline(watchedOn)
+        }
+        if (onDisk) {
+            if (parts.isNotEmpty() || watched) separator()
+            AioOnDiskInline()
         }
     }
 }

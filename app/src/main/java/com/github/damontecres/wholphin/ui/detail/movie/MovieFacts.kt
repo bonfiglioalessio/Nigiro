@@ -1,5 +1,6 @@
 package com.github.damontecres.wholphin.ui.detail.movie
 
+import androidx.compose.foundation.layout.widthIn
 import com.github.damontecres.wholphin.ui.theme.px
 import com.github.damontecres.wholphin.ui.theme.pxSp
 import androidx.compose.foundation.layout.Arrangement
@@ -56,14 +57,12 @@ fun MovieFacts(
         modifier = modifier.fillMaxWidth(),
     ) {
         AioSectionTitle(stringResource(R.string.details_title))
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(px(32)),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
+        // Columns packed to the left with a fixed gap, not spread over the whole screen's width
+        Row(horizontalArrangement = Arrangement.spacedBy(px(64))) {
             facts.forEach { (label, value) ->
                 Column(
                     verticalArrangement = Arrangement.spacedBy(px(4)),
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.widthIn(max = px(360)),
                 ) {
                     // dt: text-xs uppercase tracking-wide muted; dd: mt-1 text-sm
                     Text(

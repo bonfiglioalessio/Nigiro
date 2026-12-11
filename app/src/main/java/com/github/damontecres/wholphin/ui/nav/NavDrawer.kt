@@ -1,4 +1,5 @@
 package com.github.damontecres.wholphin.ui.nav
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.background
 import com.github.damontecres.wholphin.ui.AioIcons
 import com.github.damontecres.wholphin.ui.FaGlyph
@@ -665,13 +666,15 @@ fun NavigationDrawerScope.ProfileIcon(
             Text(
                 text = serverName,
                 maxLines = 1,
+                modifier = Modifier.alpha(if (drawerOpen) 1f else 0f),
                 color = if (focused) Color.White.copy(alpha = .7f) else AioGray400,
             )
         },
         interactionSource = interactionSource,
     ) {
         Text(
-            modifier = Modifier.enableMarquee(focused),
+            // Never a clipped residue at the screen's edge while the drawer is closed or closing
+            modifier = Modifier.enableMarquee(focused).alpha(if (drawerOpen) 1f else 0f),
             text = user.name ?: user.id.toString(),
             maxLines = 1,
         )
@@ -710,13 +713,15 @@ fun NavigationDrawerScope.IconNavItem(
                     Text(
                         text = it,
                         maxLines = 1,
+                        modifier = Modifier.alpha(if (drawerOpen) 1f else 0f),
                     )
                 }
             },
         interactionSource = interactionSource,
     ) {
         Text(
-            modifier = Modifier.enableMarquee(focused),
+            // Never a clipped residue at the screen's edge while the drawer is closed or closing
+            modifier = Modifier.enableMarquee(focused).alpha(if (drawerOpen) 1f else 0f),
             text = text,
             maxLines = 1,
         )
@@ -801,7 +806,8 @@ fun NavigationDrawerScope.NavItem(
         interactionSource = interactionSource,
     ) {
         Text(
-            modifier = Modifier.enableMarquee(focused),
+            // Never a clipped residue at the screen's edge while the drawer is closed or closing
+            modifier = Modifier.enableMarquee(focused).alpha(if (drawerOpen) 1f else 0f),
             text = library.name(context),
             maxLines = 1,
         )
