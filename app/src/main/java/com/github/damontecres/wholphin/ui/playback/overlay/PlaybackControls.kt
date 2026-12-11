@@ -457,6 +457,8 @@ fun PlaybackButtons(
         Row(
             modifier = modifier.focusGroup(),
             horizontalArrangement = Arrangement.spacedBy(buttonSpacing),
+            // Play is larger than the other buttons: all of them sit on its centre line
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             // Hidden, not greyed out, when there is nothing before or after
             if (previousEnabled) {
