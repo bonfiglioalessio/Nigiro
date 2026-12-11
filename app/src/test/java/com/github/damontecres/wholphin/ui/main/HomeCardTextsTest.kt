@@ -37,10 +37,10 @@ class HomeCardTextsTest {
     @Test
     fun `card meta skips what is missing`() {
         assertEquals(
-            "2021 · ★ 7.8 · 🍅 83% · 2 h 35 min · PG-13",
-            cardMeta(year = 2021, communityRating = 7.84f, criticRating = 83f, runTimeTicks = 155 * minute, officialRating = "PG-13"),
+            "2021 · ★ 7.8 · 2 h 35 min · PG-13",
+            cardMeta(year = 2021, communityRating = 7.84f, runTimeTicks = 155 * minute, officialRating = "PG-13"),
         )
-        assertEquals("2024 · 48 min", cardMeta(2024, null, null, 48 * minute, " "))
-        assertEquals("", cardMeta(null, 0f, null, null, null))
+        assertEquals("2024 · 48 min", cardMeta(2024, null, 48 * minute, " "))
+        assertEquals("", cardMeta(null, 0f, null, null))
     }
 }
