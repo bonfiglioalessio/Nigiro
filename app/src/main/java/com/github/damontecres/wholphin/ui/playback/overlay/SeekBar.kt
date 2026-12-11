@@ -206,8 +206,9 @@ private fun SeekBarDisplay(
     val isFocused by interactionSource.collectIsFocusedAsState()
     var leftHandledByRepeat by remember { mutableStateOf(false) }
     var rightHandledByRepeat by remember { mutableStateOf(false) }
+    // Thicker track and a bigger white thumb while scrubbing, so the focus reads from the sofa
     val animatedIndicatorHeight by animateDpAsState(
-        targetValue = 6.dp.times((if (isFocused) 2f else 1f)),
+        targetValue = if (isFocused) 10.dp else 5.dp,
     )
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -315,7 +316,7 @@ private fun SeekBarDisplay(
                 )
                 drawCircle(
                     color = Color.White,
-                    radius = size.height + 2,
+                    radius = if (isFocused) size.height * 1.1f else size.height * .9f,
                     center =
                         Offset(
                             x = size.width.times(progress),

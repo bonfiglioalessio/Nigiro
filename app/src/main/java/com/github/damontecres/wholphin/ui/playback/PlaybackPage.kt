@@ -487,7 +487,8 @@ fun PlaybackPageContent(
                 player = player,
                 controllerViewState = controllerViewState,
                 showPlay = playPauseState.showPlay,
-                previousEnabled = true,
+                // |< only where it means something: a previous episode, or chapters to step back through
+                previousEnabled = state.hasPrevious || state.currentMediaInfo.chapters.isNotEmpty(),
                 nextEnabled = state.hasNext,
                 seekEnabled = true,
                 seekForward = preferences.appPreferences.playbackPreferences.skipForwardMs.milliseconds,

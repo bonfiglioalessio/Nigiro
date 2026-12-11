@@ -2,6 +2,26 @@
 
 package com.github.damontecres.wholphin.ui.playback.overlay
 
+import java.util.Locale
+import com.github.damontecres.wholphin.ui.AioIcons
+import androidx.tv.material3.Surface
+import androidx.media3.common.Tracks
+import androidx.media3.common.C
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.border
+import androidx.compose.foundation.Canvas
 import android.view.Gravity
 import com.github.damontecres.wholphin.ui.FaGlyph
 import androidx.annotation.DrawableRes
@@ -231,6 +251,7 @@ fun PlaybackControls(
                     )
                 }
                 RightPlaybackButtons(
+                    player = player,
                     onControllerInteraction = onControllerInteraction,
                     onClickPlaybackDialogType = onClickPlaybackDialogType,
                     modifier = Modifier,
@@ -303,20 +324,17 @@ fun SeekTimecodes(
             modifier = modifier,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            val resources = LocalResources.current
             val positionSec = positionMs.coerceAtLeast(0) / 1000
             val remainingSec = if (durationMs > 0 && positionMs >= 0) (durationMs - positionMs) / 1000 else null
-            val positionText =
-                remember(positionSec) { resources.formatDuration(positionSec.seconds) }
-            val remainingText =
-                remember(remainingSec) {
-                    remainingSec?.let { "-${resources.formatDuration(it.seconds)}" } ?: "..."
-                }
+            // "0:06" and "-1:09:48", like every player, instead of "6s" and "-1 h 9 min 48 s"
+            val positionText = remember(positionSec) { clockTime(positionSec) }
+            val remainingText = remember(remainingSec) { remainingSec?.let { "-" + clockTime(it) } ?: "..." }
+            val timeStyle = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = TabularNumbers)
             CompositionLocalProvider(LocalLayoutDirection provides currentLayoutDirection) {
                 Text(
                     text = positionText,
                     color = MaterialTheme.colorScheme.onSurface,
-                    style = MaterialTheme.typography.labelLarge,
+                    style = timeStyle,
                     modifier =
                         Modifier
                             .padding(8.dp),
@@ -326,7 +344,7 @@ fun SeekTimecodes(
                 Text(
                     text = remainingText,
                     color = MaterialTheme.colorScheme.onSurface,
-                    style = MaterialTheme.typography.labelLarge,
+                    style = timeStyle,
                     modifier =
                         Modifier
                             .padding(8.dp),
@@ -334,6 +352,14 @@ fun SeekTimecodes(
             }
         }
     }
+}
+
+/** "0:06", "12:30", "1:04:12" */
+internal fun clockTime(totalSeconds: Long): String {
+    val h = totalSeconds / 3600
+    val m = (totalSeconds % 3600) / 60
+    val s = totalSeconds % 60
+    return if (h > 0) String.format(Locale.ROOT, "%d:%02d:%02d", h, m, s) else String.format(Locale.ROOT, "%d:%02d", m, s)
 }
 
 val buttonSpacing = 12.dp
@@ -348,8 +374,8 @@ fun LeftPlaybackButtons(
         modifier = modifier.focusGroup(),
         horizontalArrangement = Arrangement.spacedBy(buttonSpacing),
     ) {
-        PlaybackButton(
-            iconRes = R.drawable.vector_settings,
+        PlaybackVectorButton(
+            icon = AioIcons.Cog,
             onClick = {
                 onControllerInteraction.invoke()
                 onClickPlaybackDialogType.invoke(PlaybackDialogType.SETTINGS)
@@ -363,6 +389,7 @@ fun LeftPlaybackButtons(
 
 @Composable
 fun RightPlaybackButtons(
+    player: Player,
     onControllerInteraction: () -> Unit,
     onClickPlaybackDialogType: (PlaybackDialogType) -> Unit,
     modifier: Modifier = Modifier,
@@ -374,7 +401,7 @@ fun RightPlaybackButtons(
         // Captions
         PlaybackButton(
             enabled = true,
-            iconRes = R.drawable.captions_svgrepo_com,
+            iconRes = R.drawable.bx_captions,
             onClick = {
                 onControllerInteraction.invoke()
                 onClickPlaybackDialogType.invoke(PlaybackDialogType.CAPTIONS)
@@ -382,17 +409,32 @@ fun RightPlaybackButtons(
             onControllerInteraction = onControllerInteraction,
             modifier = Modifier,
         )
-        // Audio
-        PlaybackFaButton(
-            enabled = true,
-            iconRes = R.string.fa_volume_high,
+        // Audio: the language of the track in a small tag like the [CC] one, not a speaker (it read as the TV's volume)
+        val language = rememberAudioLanguage(player)
+        PlayerControlSurface(
             onClick = {
                 onControllerInteraction.invoke()
                 onClickPlaybackDialogType.invoke(PlaybackDialogType.AUDIO)
             },
             onControllerInteraction = onControllerInteraction,
-            modifier = Modifier,
-        )
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier =
+                    Modifier
+                        .border(1.5.dp, LocalContentColor.current, RoundedCornerShape(4.dp))
+                        .padding(horizontal = 3.dp, vertical = 1.dp),
+            ) {
+                Text(
+                    text = language ?: "AUDIO",
+                    fontSize = if (language != null) 10.sp else 7.sp,
+                    lineHeight = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = LocalContentColor.current,
+                    maxLines = 1,
+                )
+            }
+        }
     }
 }
 
@@ -416,25 +458,30 @@ fun PlaybackButtons(
             modifier = modifier.focusGroup(),
             horizontalArrangement = Arrangement.spacedBy(buttonSpacing),
         ) {
-            PlaybackButton(
-                iconRes = R.drawable.baseline_skip_previous_24,
-                onClick = {
-                    onControllerInteraction.invoke()
-                    onPlaybackActionClick.invoke(PlaybackAction.Previous)
-                },
-                enabled = previousEnabled,
-                onControllerInteraction = onControllerInteraction,
-            )
-            PlaybackButton(
-                iconRes = R.drawable.baseline_fast_rewind_24,
+            // Hidden, not greyed out, when there is nothing before or after
+            if (previousEnabled) {
+                PlaybackButton(
+                    iconRes = R.drawable.baseline_skip_previous_24,
+                    onClick = {
+                        onControllerInteraction.invoke()
+                        onPlaybackActionClick.invoke(PlaybackAction.Previous)
+                    },
+                    onControllerInteraction = onControllerInteraction,
+                )
+            }
+            PlayerControlSurface(
                 onClick = {
                     onControllerInteraction.invoke()
                     player.seekBack(seekBack)
                 },
                 onControllerInteraction = onControllerInteraction,
-            )
+                modifier = Modifier.align(Alignment.CenterVertically),
+            ) {
+                SeekStepIcon(seconds = seekBack.inWholeSeconds, forward = false)
+            }
             PlaybackButton(
-                modifier = Modifier.focusRequester(initialFocusRequester),
+                modifier = Modifier.focusRequester(initialFocusRequester).align(Alignment.CenterVertically),
+                size = PlayButtonSize,
                 iconRes = if (showPlay) R.drawable.baseline_play_arrow_24 else R.drawable.baseline_pause_24,
                 onClick = {
                     onControllerInteraction.invoke()
@@ -449,23 +496,26 @@ fun PlaybackButtons(
                 },
                 onControllerInteraction = onControllerInteraction,
             )
-            PlaybackButton(
-                iconRes = R.drawable.baseline_fast_forward_24,
+            PlayerControlSurface(
                 onClick = {
                     onControllerInteraction.invoke()
                     player.seekForward(seekForward)
                 },
                 onControllerInteraction = onControllerInteraction,
-            )
-            PlaybackButton(
-                iconRes = R.drawable.baseline_skip_next_24,
-                onClick = {
-                    onControllerInteraction.invoke()
-                    onPlaybackActionClick.invoke(PlaybackAction.Next)
-                },
-                enabled = nextEnabled,
-                onControllerInteraction = onControllerInteraction,
-            )
+                modifier = Modifier.align(Alignment.CenterVertically),
+            ) {
+                SeekStepIcon(seconds = seekForward.inWholeSeconds, forward = true)
+            }
+            if (nextEnabled) {
+                PlaybackButton(
+                    iconRes = R.drawable.baseline_skip_next_24,
+                    onClick = {
+                        onControllerInteraction.invoke()
+                        onPlaybackActionClick.invoke(PlaybackAction.Next)
+                    },
+                    onControllerInteraction = onControllerInteraction,
+                )
+            }
         }
     }
 }
@@ -507,6 +557,49 @@ private fun playbackButtonColors(): ClickableSurfaceColors {
     )
 }
 
+private val ControlButtonSize = 44.dp
+private val PlayButtonSize = 56.dp
+
+/**
+ * A player control in the app's language: a dark translucent circle with a white icon, solid white with a black
+ * icon (and a little larger) under the remote's focus, like Play on the details page
+ */
+@Composable
+internal fun PlayerControlSurface(
+    onClick: () -> Unit,
+    onControllerInteraction: () -> Unit,
+    modifier: Modifier = Modifier,
+    size: Dp = ControlButtonSize,
+    enabled: Boolean = true,
+    interactionSource: MutableInteractionSource? = null,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        interactionSource = interactionSource,
+        shape = ClickableSurfaceDefaults.shape(CircleShape),
+        colors =
+            ClickableSurfaceDefaults.colors(
+                containerColor = Color.White.copy(alpha = .14f),
+                contentColor = Color.White,
+                focusedContainerColor = Color.White,
+                focusedContentColor = Color.Black,
+                pressedContainerColor = Color.White,
+                pressedContentColor = Color.Black,
+                disabledContainerColor = Color.White.copy(alpha = .06f),
+                disabledContentColor = Color.White.copy(alpha = .4f),
+            ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.08f),
+        modifier =
+            modifier
+                .size(size)
+                .onFocusChanged { onControllerInteraction.invoke() },
+    ) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize(), content = content)
+    }
+}
+
 @Composable
 fun PlaybackButton(
     @DrawableRes iconRes: Int,
@@ -515,26 +608,116 @@ fun PlaybackButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     interactionSource: MutableInteractionSource? = null,
+    size: Dp = ControlButtonSize,
 ) {
-    Button(
-        enabled = enabled,
+    PlayerControlSurface(
         onClick = onClick,
-//        shape = ButtonDefaults.shape(CircleShape),
-        colors = playbackButtonColors(),
-        contentPadding = PaddingValues(4.dp),
+        onControllerInteraction = onControllerInteraction,
+        enabled = enabled,
         interactionSource = interactionSource,
-        modifier =
-            modifier
-                .size(36.dp, 36.dp)
-                .onFocusChanged { onControllerInteraction.invoke() },
+        size = size,
+        modifier = modifier,
     ) {
         Icon(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize(.56f),
             painter = painterResource(iconRes),
             contentDescription = "",
             tint = LocalContentColor.current,
         )
     }
+}
+
+@Composable
+private fun PlaybackVectorButton(
+    icon: ImageVector,
+    onClick: () -> Unit,
+    onControllerInteraction: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    PlayerControlSurface(
+        onClick = onClick,
+        onControllerInteraction = onControllerInteraction,
+        enabled = enabled,
+        modifier = modifier,
+    ) {
+        Icon(icon, contentDescription = null, tint = LocalContentColor.current, modifier = Modifier.fillMaxSize(.52f))
+    }
+}
+
+/** A round arrow with the seconds of the jump inside, "10" back or forward, instead of the generic << >> */
+@Composable
+private fun SeekStepIcon(
+    seconds: Long,
+    forward: Boolean,
+) {
+    val color = LocalContentColor.current
+    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize(.66f)) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val stroke = 1.8.dp.toPx()
+            val radius = size.minDimension / 2 - stroke
+            val center = Offset(size.width / 2, size.height / 2)
+            // Open at the top, the arrowhead at the top pointing the way of the jump
+            drawArc(
+                color = color,
+                startAngle = -90f,
+                sweepAngle = if (forward) -300f else 300f,
+                useCenter = false,
+                topLeft = Offset(center.x - radius, center.y - radius),
+                size = Size(radius * 2, radius * 2),
+                style = Stroke(width = stroke, cap = StrokeCap.Round),
+            )
+            val head = radius * .42f
+            val tipX = if (forward) center.x + head * .55f else center.x - head * .55f
+            val baseX = if (forward) center.x - head * .45f else center.x + head * .45f
+            val top = center.y - radius
+            drawPath(
+                Path().apply {
+                    moveTo(tipX, top)
+                    lineTo(baseX, top - head * .75f)
+                    lineTo(baseX, top + head * .75f)
+                    close()
+                },
+                color = color,
+            )
+        }
+        Text(
+            text = seconds.toString(),
+            fontSize = 9.sp,
+            lineHeight = 9.sp,
+            fontWeight = FontWeight.Bold,
+            color = color,
+            modifier = Modifier.offset(y = .5.dp),
+        )
+    }
+}
+
+/** The audio track's language as a 3-letter code (ITA, ENG), or null when the player doesn't say */
+@Composable
+private fun rememberAudioLanguage(player: Player): String? {
+    var language by remember(player) { mutableStateOf(player.audioLanguageCode()) }
+    DisposableEffect(player) {
+        val listener =
+            object : Player.Listener {
+                override fun onTracksChanged(tracks: Tracks) {
+                    language = player.audioLanguageCode()
+                }
+            }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener) }
+    }
+    return language
+}
+
+private fun Player.audioLanguageCode(): String? {
+    val group = currentTracks.groups.firstOrNull { it.type == C.TRACK_TYPE_AUDIO && it.isSelected } ?: return null
+    val index = (0 until group.length).firstOrNull { group.isTrackSelected(it) } ?: return null
+    val code = group.getTrackFormat(index).language?.takeIf { it.isNotBlank() && it != "und" } ?: return null
+    return runCatching { Locale.forLanguageTag(code).isO3Language }
+        .getOrNull()
+        ?.takeIf { it.isNotBlank() }
+        ?.uppercase(Locale.ROOT)
+        ?: code.take(3).uppercase(Locale.ROOT)
 }
 
 @Composable

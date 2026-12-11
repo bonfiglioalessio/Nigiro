@@ -103,15 +103,18 @@ fun PlaybackOverlay(
     var seekProgressPercent = (seekProgressMs.toDouble() / player.duration).toFloat()
 
     val density = LocalDensity.current
+    // The title's logo goes above the seek bar, in place of the title text (no logo in the top corner)
+    val logoImageUrl = LocalImageUrlService.current.rememberImageUrl(item, ImageType.LOGO, fillWidth = 600, fillHeight = 128)
 
     val titleHeight =
-        remember(item?.title, density) {
-            if (item?.title.isNotNullOrBlank()) with(density) { titleTextSize.toDp() } else 0.dp
+        remember(item?.title, logoImageUrl, density) {
+            when {
+                logoImageUrl.isNotNullOrBlank() -> PlayerLogoHeight
+                item?.title.isNotNullOrBlank() -> with(density) { titleTextSize.toDp() }
+                else -> 0.dp
+            }
         }
-    val subtitleHeight =
-        remember(item?.subtitleLong, density) {
-            if (item?.subtitleLong.isNotNullOrBlank()) with(density) { subtitleTextSize.toDp() } else 0.dp
-        }
+    val subtitleHeight = with(density) { subtitleTextSize.toDp() }
 
     // This will be calculated after composition
     var controllerHeight by remember { mutableStateOf(0.dp) }
@@ -132,16 +135,14 @@ fun PlaybackOverlay(
             exit = fadeOut(),
             modifier = Modifier.matchParentSize(),
         ) {
-            // Background scrim for OSD readability
+            // Background scrim for OSD readability: only behind the title, seek bar and buttons, the upper half
+            // of the frame stays as it is
             val scrimBrush =
                 remember {
                     Brush.verticalGradient(
-                        colors =
-                            listOf(
-                                Color.Transparent,
-                                Color.Black.copy(alpha = 0.5f),
-                                Color.Black.copy(alpha = 0.80f),
-                            ),
+                        .42f to Color.Transparent,
+                        .72f to Color.Black.copy(alpha = 0.55f),
+                        1f to Color.Black.copy(alpha = 0.85f),
                     )
                 }
             Box(
@@ -215,6 +216,7 @@ fun PlaybackOverlay(
                                     controllerHeight = with(density) { it.size.height.toDp() }
                                 },
                         seekBarInteractionSource = seekBarInteractionSource,
+                        logoUrl = logoImageUrl,
                     )
                 }
 
@@ -298,26 +300,7 @@ fun PlaybackOverlay(
             }
         }
 
-        // Top
-        val logoImageUrl = LocalImageUrlService.current.rememberImageUrl(item, ImageType.LOGO, fillWidth = 480, fillHeight = 240)
-        AnimatedVisibility(
-            visible = !showDebugInfo && logoImageUrl.isNotNullOrBlank() && controllerViewState.controlsVisible,
-            enter = slideIn { IntOffset(x = -it.width / 2, y = -it.height / 2) } + fadeIn(),
-            exit = slideOut { IntOffset(x = -it.width / 2, y = -it.height / 2) } + fadeOut(),
-            modifier =
-                Modifier
-                    .align(Alignment.TopStart),
-        ) {
-            AsyncImage(
-                model = logoImageUrl,
-                contentDescription = "Logo",
-                alignment = Alignment.TopStart,
-                modifier =
-                    Modifier
-                        .size(width = 240.dp, height = 120.dp)
-                        .padding(16.dp),
-            )
-        }
+        // Top: only the clock
         AnimatedVisibility(
             visible = !showDebugInfo && showClock && controllerViewState.controlsVisible,
             enter = slideIn { IntOffset(x = it.width / 2, y = -it.height / 2) } + fadeIn(),
