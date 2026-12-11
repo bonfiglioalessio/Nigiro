@@ -2,6 +2,9 @@
 
 package com.github.damontecres.wholphin.ui.main
 
+import com.github.damontecres.wholphin.ui.cards.AioRatingBox
+import com.github.damontecres.wholphin.ui.detail.movie.aioDuration
+import org.jellyfin.sdk.model.api.BaseItemKind
 import com.github.damontecres.wholphin.ui.theme.px
 import com.github.damontecres.wholphin.ui.AioIcons
 import com.github.damontecres.wholphin.ui.theme.pxSp
@@ -93,7 +96,6 @@ fun HomeHeroBanner(
     onDetails: (BaseItem) -> Unit,
     onToggleFavorite: (BaseItem, Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    topEndContent: @Composable () -> Unit = {},
 ) {
     if (slides.isEmpty()) return
 
@@ -217,17 +219,18 @@ fun HomeHeroBanner(
                         ImageRequest
                             .Builder(context)
                             .data(slide.logoUrl)
-                            .size(768, 160)
+                            .size(960, 340)
                             .build()
                     }
-                // hero-logo: max-h-20 max-w-[min(24rem,75%)] object-contain object-left
+                // Taller than AIOStreams' hero-logo so square and vertical logos read from the sofa; wide ones stay
+                // bounded by the width
                 AsyncImage(
                     model = logoRequest,
                     contentDescription = slide.title,
                     contentScale = ContentScale.Fit,
                     alignment = Alignment.BottomStart,
                     onError = { logoFailed = true },
-                    modifier = Modifier.size(width = px(384), height = px(112)),
+                    modifier = Modifier.size(width = HeroLogoMaxWidth, height = HeroLogoMaxHeight),
                 )
             } else {
                 // hero-title: text-3xl font-bold leading-tight, 2 lines
@@ -323,32 +326,31 @@ fun HomeHeroBanner(
                 }
             }
         }
-
-        Box(
-            modifier =
-                Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = px(14), end = px(140))
-                    // Readable over bright backdrops
-                    .clip(RoundedCornerShape(px(18)))
-                    .background(Color.Black.copy(alpha = 0.45f))
-                    .padding(px(3)),
-        ) {
-            topEndContent()
-        }
     }
 }
 
+private val HeroLogoMaxWidth = 340.dp
+private val HeroLogoMaxHeight = 120.dp
+
 /**
- * hero-meta: text-sm text-gray-200, parts separated by a gray-500 "•": year, ★ score, genres
+ * hero-meta: one line, parts separated by a gray-500 "•": year, [age rating], runtime or seasons, ★ score, genres.
+ * No watched/favorite/on-disk state: the hero stays essential.
  */
 @Composable
 private fun HeroMeta(slide: HeroSlide) {
     val data = slide.item.data
     val parts =
         remember(slide) {
+            val length =
+                if (data.type == BaseItemKind.SERIES) {
+                    data.childCount?.takeIf { it > 0 }?.let { if (it == 1) "1 stagione" else "$it stagioni" }
+                } else {
+                    aioDuration(data.runTimeTicks)
+                }
             listOfNotNull(
                 slide.yearText,
+                data.officialRating?.takeIf { it.isNotBlank() }?.let { "r:$it" },
+                length,
                 data.communityRating?.takeIf { it > 0f }?.let { "★ " + String.format(java.util.Locale.ROOT, "%.1f", it) },
                 data.genres?.take(3)?.takeIf { it.isNotEmpty() }?.joinToString(", ", transform = ::italianGenre),
             )
@@ -362,7 +364,9 @@ private fun HeroMeta(slide: HeroSlide) {
             if (index > 0) {
                 Text(text = "•", fontSize = pxSp(14), color = Color(0xFF5A5A5A))
             }
-            if (part.startsWith("★ ")) {
+            if (part.startsWith("r:")) {
+                AioRatingBox(part.removePrefix("r:"), fontSize = pxSp(12), color = AioTokens.Foreground)
+            } else if (part.startsWith("★ ")) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         imageVector = AioIcons.Star,
@@ -374,7 +378,13 @@ private fun HeroMeta(slide: HeroSlide) {
                     Text(text = part.removePrefix("★ "), fontSize = pxSp(14), color = AioTokens.Foreground)
                 }
             } else {
-                Text(text = part, fontSize = pxSp(14), color = AioTokens.Foreground, maxLines = 1)
+                Text(
+                    text = part,
+                    fontSize = pxSp(14),
+                    color = AioTokens.Foreground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }
@@ -383,7 +393,7 @@ private fun HeroMeta(slide: HeroSlide) {
 /**
  * AIOStreams Button, size md (h-10), rounded-full. On the TV only the focused button is white with black text (and a
  * little larger): with play always white, focus on another button was hard to see. Unfocused, play is a frosted
- * pill and the rest are outlined.
+ * pill and the rest take the details page's dark translucent fill, with no border.
  */
 @Composable
 private fun HeroButton(
@@ -393,7 +403,7 @@ private fun HeroButton(
     content: @Composable RowScope.() -> Unit,
 ) {
     val pill = RoundedCornerShape(50)
-    val container = if (primary) Color.White.copy(alpha = 0.18f) else Color.Transparent
+    val container = if (primary) Color.White.copy(alpha = 0.18f) else AioTokens.ControlFill
     Button(
         onClick = onClick,
         shape = ButtonDefaults.shape(pill),
@@ -410,7 +420,7 @@ private fun HeroButton(
             ButtonDefaults.border(
                 border =
                     Border(
-                        BorderStroke(px(1), if (primary) Color.Transparent else Color.White.copy(alpha = 0.3f)),
+                        BorderStroke(px(1), Color.Transparent),
                         shape = pill,
                     ),
                 focusedBorder = Border(BorderStroke(px(1), Color.Transparent), shape = pill),

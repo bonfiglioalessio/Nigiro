@@ -1,5 +1,6 @@
 package com.github.damontecres.wholphin.ui.main
 
+import org.jellyfin.sdk.model.api.ItemFields
 import com.github.damontecres.wholphin.data.ItemPlaybackRepository
 import com.github.damontecres.wholphin.services.LocalTwinService
 import com.github.damontecres.wholphin.services.StreamChoiceService
@@ -481,7 +482,8 @@ class HomeViewModel
                         userId = userId,
                         parentId = uuid,
                         limit = limit,
-                        fields = HomeItemFields,
+                        // Catalogs feed the hero, which shows a show's season count
+                        fields = HeroItemFields,
                         enableTotalRecordCount = false,
                     )
                 GetItemsRequestHandler
@@ -693,7 +695,7 @@ class HomeViewModel
                         includeItemTypes = listOf(kind),
                         sortBy = listOf(ItemSortBy.PREMIERE_DATE, ItemSortBy.DATE_CREATED),
                         sortOrder = listOf(SortOrder.DESCENDING, SortOrder.DESCENDING),
-                        fields = HomeItemFields,
+                        fields = HeroItemFields,
                         maxPremiereDate = LocalDateTime.now(),
                         isUnaired = false,
                         enableTotalRecordCount = false,
@@ -977,3 +979,5 @@ data class HomeState(
             )
     }
 }
+
+private val HeroItemFields = HomeItemFields + ItemFields.CHILD_COUNT
