@@ -92,13 +92,12 @@ object AioIcons {
 
     val Hdd: ImageVector by lazy { boxIcon("Hdd", "M20 13H4a2 2 0 0 0-2 2v4a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-4a2 2 0 0 0-2-2zm-4 5h-2v-2h2v2zm4 0h-2v-2h2v2zm.775-7H21l-1.652-7.434A2 2 0 0 0 17.396 2H6.604a2 2 0 0 0-1.952 1.566L3 11h17.775z") }
 
-    // Line drive with the 2-unit stroke of the regular (sidebar) icons: slanted top, box with two LEDs
-    val HddOutline: ImageVector by lazy {
+    // bx-hdd (regular): the line drive, with the stroke of the sidebar icons
+    val HddLine: ImageVector by lazy {
         boxIcon(
-            "HddOutline",
-            "M6.6 3h10.8l2.4 9h-2.07l-1.87-7H8.14l-1.87 7H4.2z",
-            evenOdd("M4 12h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2zm0 2v5h16v-5z"),
-            "M14.5 15.75h1.5v1.5h-1.5zm3 0H19v1.5h-1.5z",
+            "HddLine",
+            "m21.983 13.821-1.851-10.18A1.998 1.998 0 0 0 18.165 2H5.835a2 2 0 0 0-1.968 1.643l-1.85 10.178.019.003c-.012.06-.036.114-.036.176v5c0 1.103.897 2 2 2h16c1.103 0 2-.897 2-2v-5c0-.063-.024-.116-.035-.176l.018-.003zM5.835 4h12.331l1.637 9H4.198l1.637-9zM4 19v-4h16l.002 4H4z",
+            "M17 16h2v2h-2zm-3 0h2v2h-2z",
         )
     }
 
@@ -156,7 +155,7 @@ private val GlyphIcons: Map<String, Int> =
         "\uf0ee" to R.drawable.bx_cloud_upload, // fa_cloud_arrow_up
         "\uf51f" to R.drawable.bx_disc, // fa_compact_disc
         "\uf14e" to R.drawable.bx_compass, // fa_compass
-        "\uf522" to R.drawable.bx_s_dice_5, // fa_dice
+        "\uf522" to R.drawable.bx_dice_5, // fa_dice: line, like the sidebar
         "\uf019" to R.drawable.bx_download, // fa_download
         "\uf141" to R.drawable.bx_dots_horizontal_rounded, // fa_ellipsis
         "\uf142" to R.drawable.bx_dots_vertical_rounded, // fa_ellipsis_vertical

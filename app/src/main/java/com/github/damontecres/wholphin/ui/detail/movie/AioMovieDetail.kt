@@ -80,6 +80,11 @@ import com.github.damontecres.wholphin.data.model.BaseItem
 import com.github.damontecres.wholphin.data.model.Person
 import com.github.damontecres.wholphin.ui.LocalImageUrlService
 import com.github.damontecres.wholphin.ui.cards.noButtonGlow
+import com.github.damontecres.wholphin.ui.cards.AioRatingBox
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import com.github.damontecres.wholphin.ui.theme.AioTokens
 import com.github.damontecres.wholphin.ui.FontAwesome
 import org.jellyfin.sdk.model.api.ImageType
@@ -272,15 +277,7 @@ fun AioMetaRow(movie: BaseItem) {
         }
         ageRating?.let {
             Separator()
-            Text(
-                text = it,
-                fontSize = pxSp(12),
-                color = AioTokens.Foreground,
-                modifier =
-                    Modifier
-                        .border(px(1), Color.White.copy(alpha = .3f), RoundedCornerShape(px(4)))
-                        .padding(horizontal = px(6), vertical = px(1)),
-            )
+            AioRatingBox(it, fontSize = pxSp(12), color = AioTokens.Foreground)
         }
         runtime?.let {
             Separator()
@@ -312,7 +309,7 @@ fun AioMetaRow(movie: BaseItem) {
         if (onDisk) {
             Separator()
             Row(verticalAlignment = Alignment.CenterVertically) {
-                FaGlyph(text = stringResource(R.string.fa_hard_drive), fontFamily = FontAwesome, fontSize = pxSp(12), color = AioTokens.Brand)
+                Icon(AioIcons.HddLine, contentDescription = null, tint = AioTokens.Brand, modifier = Modifier.size(px(17)))
                 Spacer(Modifier.width(px(6)))
                 Text(
                     text = stringResource(R.string.on_disk),
@@ -338,7 +335,10 @@ fun AioGenres(genres: List<String>) {
     Text(text = text, fontSize = pxSp(14), color = AioTokens.Gray300, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
-/** overview: text-base leading-relaxed text-gray-300, at most 3 lines, "More" (muted, medium) to open it all */
+/**
+ * overview: text-base leading-relaxed text-gray-300, at most 3 lines. When it is longer it ends on a whole word,
+ * "…" and a brighter "Altro" (medium), so it reads as something to open rather than as text cut mid-word
+ */
 @Composable
 fun AioOverview(
     overview: String,
@@ -364,47 +364,58 @@ fun AioOverview(
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         modifier = modifier,
     ) {
-        // "More" floats at the end of the last line, over a fade so the clipped text runs under it
-        val background = androidx.tv.material3.MaterialTheme.colorScheme.background
-        var cut by remember(overview) { mutableStateOf(false) }
-        Box(modifier = Modifier.padding(horizontal = px(4), vertical = px(2))) {
-            Text(
-                text = overview,
-                onTextLayout = { cut = it.hasVisualOverflow },
-                fontSize = pxSp(16),
-                lineHeight = pxSp(24),
-                maxLines = 3,
-                overflow = TextOverflow.Clip,
-            )
-            if (cut) Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.align(Alignment.BottomEnd),
-            ) {
-                Box(
-                    Modifier
-                        .width(px(48))
-                        .height(px(24))
-                        .background(Brush.horizontalGradient(listOf(background.copy(alpha = 0f), background))),
-                )
-                Text(
-                    text = stringResource(R.string.more),
-                    fontSize = pxSp(16),
-                    lineHeight = pxSp(24),
-                    fontWeight = FontWeight.Medium,
-                    color = AioTokens.Muted,
-                    modifier =
-                        Modifier
-                            .background(background)
-                            .padding(start = px(4)),
-                )
+        val more = stringResource(R.string.more)
+        // Where the text is cut, once the full text was found to overflow; moved back a word at a time until
+        // "… Altro" fits in the last line
+        var cutAt by remember(overview) { mutableStateOf<Int?>(null) }
+        val shown =
+            remember(overview, cutAt, more) {
+                val cut = cutAt ?: return@remember AnnotatedString(overview)
+                buildAnnotatedString {
+                    append(overview.substring(0, cut).trimEnd().trimEnd(',', ';', ':', '.', '–', '-'))
+                    append("… ")
+                    withStyle(SpanStyle(color = OverviewMoreColor, fontWeight = FontWeight.Medium)) { append(more) }
+                }
             }
-        }
+        Text(
+            text = shown,
+            onTextLayout = { layout ->
+                if (!layout.hasVisualOverflow) return@Text
+                val current = cutAt
+                cutAt =
+                    if (current == null) {
+                        // End of the last line shown, minus room for "… Altro"
+                        previousWordEnd(overview, layout.getLineEnd(OVERVIEW_LINES - 1, visibleEnd = true) - more.length - 2)
+                    } else {
+                        previousWordEnd(overview, current - 1)
+                    }
+            },
+            fontSize = pxSp(16),
+            lineHeight = pxSp(24),
+            maxLines = OVERVIEW_LINES,
+            overflow = TextOverflow.Clip,
+            modifier = Modifier.padding(horizontal = px(4), vertical = px(2)),
+        )
     }
+}
+
+private const val OVERVIEW_LINES = 3
+private val OverviewMoreColor = Color(0xFFF2F2F2)
+
+/** The end of the word before [from] (at most [from]), so a cut never splits a word */
+private fun previousWordEnd(
+    text: String,
+    from: Int,
+): Int {
+    var i = from.coerceIn(0, text.length)
+    while (i > 0 && !text[i - 1].isWhitespace()) i--
+    while (i > 0 && text[i - 1].isWhitespace()) i--
+    return i
 }
 
 /**
  * Button size md (h-10 px-4 text-sm font-medium) rounded-full. Only the focused button is white with black text (and a
- * little larger), so focus is clear on the TV; unfocused, the "white" one is a frosted pill and the rest are outlined.
+ * little larger), so focus is clear on the TV; unfocused, the "white" one is a frosted pill and the rest translucent.
  */
 @Composable
 fun AioPillButton(
@@ -414,8 +425,9 @@ fun AioPillButton(
     content: @Composable RowScope.() -> Unit,
 ) {
     val pill = DetailPillShape
-    val container = if (white) Color.White.copy(alpha = .18f) else Color.Transparent
-    val contentColor = if (white) Color.White else AioTokens.Gray300
+    // Secondary (Trailer): the same translucent fill as the round buttons next to it, no outline
+    val container = if (white) Color.White.copy(alpha = .18f) else AioTokens.ControlFill
+    val contentColor = if (white) Color.White else Color(0xFFE1E1E1)
     Button(
         onClick = onClick,
         shape = ButtonDefaults.shape(pill),
@@ -430,11 +442,7 @@ fun AioPillButton(
             ),
         border =
             ButtonDefaults.border(
-                border =
-                    Border(
-                        BorderStroke(px(1), if (white) Color.Transparent else Color(0xFF8F8F8F).copy(alpha = .35f)),
-                        shape = pill,
-                    ),
+                border = Border(BorderStroke(px(1), Color.Transparent), shape = pill),
                 focusedBorder = Border(BorderStroke(px(1), Color.Transparent), shape = pill),
             ),
         scale = ButtonDefaults.scale(focusedScale = 1.06f),
@@ -451,7 +459,11 @@ fun AioPillButton(
     }
 }
 
-/** IconButton size md (40x40, icon text-2xl) rounded-full, "gray-subtle" or an active intent */
+/**
+ * IconButton size md (40x40, icon text-2xl) rounded-full: always the dark translucent circle. An active state
+ * ([activeTint]: ✓ watched, ♥ favourite) only colours the icon and tints the circle lightly, so nothing but Play is
+ * solid white
+ */
 @Composable
 fun AioIconButton(
     icon: ImageVector?,
@@ -459,19 +471,12 @@ fun AioIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     activeTint: Color? = null,
-    // Active state as a solid disc (activeTint background, dark icon) instead of a faint tinted one
-    activeFilled: Boolean = false,
     // A FontAwesome glyph instead of [icon], for icons the bundled Material set lacks (eg shuffle)
     glyph: String? = null,
 ) {
     val circle = CircleShape
-    val filled = activeFilled && activeTint != null
-    val tint = if (filled) AioTokens.OnBrand else activeTint ?: Color(0xFFE1E1E1)
-    val container =
-        when {
-            filled -> activeTint!!
-            else -> activeTint?.copy(alpha = .12f) ?: Color.White.copy(alpha = .1f)
-        }
+    val tint = activeTint ?: Color(0xFFE1E1E1)
+    val container = activeTint?.copy(alpha = AioTokens.ActiveTintAlpha) ?: AioTokens.ControlFill
     Button(
         onClick = onClick,
         shape = ButtonDefaults.shape(circle),
@@ -479,8 +484,8 @@ fun AioIconButton(
             ButtonDefaults.colors(
                 containerColor = container,
                 contentColor = tint,
-                focusedContainerColor = if (filled) activeTint!! else activeTint?.copy(alpha = .2f) ?: Color.White.copy(alpha = .2f),
-                focusedContentColor = if (filled) AioTokens.OnBrand else activeTint ?: Color.White,
+                focusedContainerColor = activeTint?.copy(alpha = AioTokens.ActiveTintAlpha + .1f) ?: AioTokens.ControlFillFocused,
+                focusedContentColor = activeTint ?: Color.White,
                 pressedContainerColor = container,
                 pressedContentColor = tint,
             ),
@@ -503,7 +508,7 @@ fun AioIconButton(
     }
 }
 
-/** item-actions: Play/Resume (+ restart), Trailer, watched, favourite, more */
+/** item-actions: the text pills first (Play/Resume, Trailer), then the round buttons (restart, ✓, ♥, more) */
 @Composable
 fun AioActions(
     resumePosition: Duration,
@@ -539,14 +544,6 @@ fun AioActions(
                 fontWeight = FontWeight.Medium,
             )
         }
-        if (resuming) {
-            AioIconButton(
-                icon = AioIcons.Refresh,
-                contentDescription = stringResource(R.string.restart),
-                onClick = { onPlay(Duration.ZERO) },
-                modifier = focusMod,
-            )
-        }
         if (hasTrailer) {
             AioPillButton(white = false, onClick = onTrailer, modifier = focusMod) {
                 // BiMoviePlay: the FontAwesome film glyph bundled with the app
@@ -555,21 +552,26 @@ fun AioActions(
                 Text(text = "Trailer", fontSize = pxSp(14), fontWeight = FontWeight.Medium)
             }
         }
+        if (resuming) {
+            AioIconButton(
+                icon = AioIcons.Refresh,
+                contentDescription = stringResource(R.string.restart),
+                onClick = { onPlay(Duration.ZERO) },
+                modifier = focusMod,
+            )
+        }
         AioIconButton(
             icon = AioIcons.Check,
             contentDescription = stringResource(if (watched) R.string.mark_unwatched else R.string.mark_watched),
             onClick = onWatched,
-            // Solid accent disc when watched, so the state is obvious next to the plain buttons
-            activeTint = if (watched) AioTokens.Brand else null,
-            activeFilled = watched,
+            activeTint = if (watched) AioTokens.WatchedActive else null,
             modifier = focusMod,
         )
         AioIconButton(
             icon = if (favorite) AioIcons.HeartFilled else AioIcons.Heart,
             contentDescription = stringResource(if (favorite) R.string.remove_favorite else R.string.add_favorite),
             onClick = onFavorite,
-            // alert-subtle when a favourite
-            activeTint = if (favorite) Color(0xFFFCA5A5) else null,
+            activeTint = if (favorite) AioTokens.Favorite else null,
             modifier = focusMod,
         )
         AioIconButton(

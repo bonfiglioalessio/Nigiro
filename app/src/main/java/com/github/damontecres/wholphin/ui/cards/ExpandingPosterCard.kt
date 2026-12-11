@@ -328,11 +328,11 @@ private fun PosterCardColumn(
             }
             if (score != null || footerFavorite || footerWatched) {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(FooterMarkSpacing),
+                    horizontalArrangement = Arrangement.spacedBy(px(9)),
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.padding(start = px(10), end = px(4)),
                 ) {
-                    StatusIcons(favorite = footerFavorite, watched = footerWatched, heartSize = px(16))
+                    AioStatusIcons(favorite = footerFavorite, watched = footerWatched, heartSize = px(16), spacing = px(9))
                     score?.let {
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(px(4)),
@@ -404,7 +404,7 @@ private fun PosterInfoLine(
             }
         }
         if (favorite || watched) {
-            StatusIcons(
+            AioStatusIcons(
                 favorite = favorite,
                 watched = watched,
                 heartSize = px(14),
@@ -415,46 +415,12 @@ private fun PosterInfoLine(
     }
 }
 
-/**
- * ♥ favourite and ✓ watched as flat icons, only those that apply. The check path is lower and thinner than the
- * heart's, so it is drawn a bit larger for the same optical size
- */
-@Composable
-private fun StatusIcons(
-    favorite: Boolean,
-    watched: Boolean,
-    heartSize: Dp,
-    modifier: Modifier = Modifier,
-    spacing: Dp = FooterMarkSpacing,
-) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(spacing),
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier,
-    ) {
-        if (favorite) {
-            Icon(AioIcons.HeartFilled, contentDescription = null, tint = FooterFavoriteColor, modifier = Modifier.size(heartSize))
-        }
-        if (watched) {
-            Icon(AioIcons.Check, contentDescription = null, tint = FooterWatchedColor, modifier = Modifier.size(heartSize * 1.2f))
-        }
-    }
-}
-
 private val NoOverlayOffset: () -> Int = { 0 }
 
 private val ScoreYellow = Color(0xFFFACC15)
 
-// Status marks under the cards (poster and expanded), next to the score
-private val FooterFavoriteColor = Color(0xFFE5484D)
-private val FooterWatchedColor = Color(0xFFE5E5E5)
-private val FooterMarkSpacing = px(9)
-
-// Expanded card: focus border, rating box, text block
-private val ExpandedBorderColor = Color(0xFFE8E8E8)
-private val ExpandedBorderWidth = px(2)
+// Expanded card: padding of the text block
 private val ExpandedContentPadding = px(16)
-private val RatingBoxShape = RoundedCornerShape(px(4))
 
 /** Played to the end: a partly watched item shows its progress bar instead */
 private fun isFullyWatched(data: BaseItemDto?): Boolean {
@@ -547,7 +513,7 @@ private fun ExpandedCardOverlay(
                         placeable.place(offsetXProvider(), 0)
                     }
                 }.clip(shape)
-                .border(ExpandedBorderWidth, ExpandedBorderColor, shape)
+                .border(AioTokens.ExpandedCardBorderWidth, AioTokens.ExpandedCardBorder, shape)
                 .testTag("expanded_poster_overlay"),
     ) {
         ExpandedContent(item, onDisk, wideWidth, cardHeight, posterWidth)
@@ -728,12 +694,12 @@ private fun ExpandedContent(
                     }
                     rating?.let {
                         Dot()
-                        RatingBox(it)
+                        AioRatingBox(it, fontSize = pxSp(10.5))
                     }
                     if (onDisk) {
                         Dot()
                         Icon(
-                            AioIcons.HddOutline,
+                            AioIcons.HddLine,
                             contentDescription = null,
                             tint = AioTokens.Brand,
                             modifier = Modifier.size(px(14)),
@@ -777,22 +743,6 @@ private fun ExpandedContent(
 }
 
 
-
-/** The age rating in a flat outlined box, so it doesn't read as one more "·" item */
-@Composable
-private fun RatingBox(rating: String) {
-    Text(
-        text = rating,
-        fontSize = pxSp(10.5),
-        fontWeight = FontWeight.Medium,
-        color = Color.White.copy(alpha = .9f),
-        maxLines = 1,
-        modifier =
-            Modifier
-                .border(px(1), Color.White.copy(alpha = .28f), RatingBoxShape)
-                .padding(horizontal = px(5), vertical = px(1)),
-    )
-}
 
 @Composable
 private fun BoxScope.NameFallback(name: String?) {

@@ -271,6 +271,10 @@ class SeriesViewModel
                         val opening =
                             seasonList.firstOrNull { it.id == seasonEpisodeIds?.seasonId }
                                 ?: seasonList.firstOrNull { it.id == next?.data?.seasonId }
+                                // The next episode's season by number too: its season id may not match
+                                ?: next?.data?.parentIndexNumber?.let { n -> seasonList.firstOrNull { it.data.indexNumber == n } }
+                                // Specials last: a show opens on a real season
+                                ?: seasonList.firstOrNull { it.data.userData?.played != true && it.data.indexNumber != 0 }
                                 ?: seasonList.firstOrNull { it.data.userData?.played != true }
                                 ?: seasonList.firstOrNull()
                         opening?.let { loadEpisodes(it.id, it.data.indexNumber) }

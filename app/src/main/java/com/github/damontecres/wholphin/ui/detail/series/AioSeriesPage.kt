@@ -1,6 +1,9 @@
 package com.github.damontecres.wholphin.ui.detail.series
 
 import com.github.damontecres.wholphin.ui.AioIcons
+import com.github.damontecres.wholphin.ui.FaGlyph
+import com.github.damontecres.wholphin.ui.FontAwesome
+import com.github.damontecres.wholphin.ui.cards.AioRatingBox
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -168,7 +171,7 @@ fun AioSeriesDetailsContent(
                         modifier = Modifier.widthIn(max = px(768)),
                     ) {
                         AioTitle(series, preferences.appPreferences.interfacePreferences.showLogos)
-                        AioSeriesMeta(series)
+                        AioSeriesMeta(series, seasonCount = state.seasons.count { it != null && it.data.indexNumber != 0 })
                         state.nextAiring?.let { AioNextAiring(it) }
                         dto.genres?.takeIf { it.isNotEmpty() }?.let { AioGenres(it) }
                         dto.overview?.takeIf { it.isNotBlank() }?.let { overview ->
@@ -257,15 +260,21 @@ fun AioSeriesDetailsContent(
     }
 }
 
-/** item-meta for a show: years • [age rating] • ★ score • status */
+/** item-meta for a show: years • [age rating] • N seasons • ★ score • status */
 @Composable
-private fun AioSeriesMeta(series: BaseItem) {
+private fun AioSeriesMeta(
+    series: BaseItem,
+    // Without the specials; 0 while the seasons load, then the server's count of the show's children is used
+    seasonCount: Int,
+) {
     val data = series.data
+    val seasons = seasonCount.takeIf { it > 0 } ?: data.childCount?.takeIf { it > 0 }
     val parts =
-        remember(series.id, data) {
+        remember(series.id, data, seasons) {
             listOfNotNull(
                 seriesYears(series)?.let { "y:$it" },
                 data.officialRating?.takeIf { it.isNotBlank() }?.let { "r:$it" },
+                seasons?.let { "c:" + if (it == 1) "1 stagione" else "$it stagioni" },
                 data.communityRating?.takeIf { it > 0f }?.let { "s:" + String.format(Locale.ROOT, "%.1f", it) },
                 seriesStatus(series)?.let { "t:$it" },
             )
@@ -277,15 +286,7 @@ private fun AioSeriesMeta(series: BaseItem) {
             val value = part.substring(2)
             when (part[0]) {
                 'r' -> {
-                    Text(
-                        text = value,
-                        fontSize = pxSp(12),
-                        color = AioTokens.Foreground,
-                        modifier =
-                            Modifier
-                                .border(1.dp, Color.White.copy(alpha = .3f), RoundedCornerShape(px(4)))
-                                .padding(horizontal = px(6), vertical = 1.dp),
-                    )
+                    AioRatingBox(value, fontSize = pxSp(12), color = AioTokens.Foreground)
                 }
 
                 's' -> {
@@ -304,7 +305,7 @@ private fun AioSeriesMeta(series: BaseItem) {
     }
 }
 
-/** item-actions for a show: Play/Resume SxxEyy (+ restart), shuffle, trailer, watched, favourite, more */
+/** item-actions for a show: the text pills first (Play/Resume SxxEyy, Trailer), then restart, shuffle, ✓, ♥, more */
 @Composable
 private fun AioSeriesActions(
     nextUp: BaseItem?,
@@ -332,11 +333,19 @@ private fun AioSeriesActions(
     val label =
         stringResource(if (resuming) R.string.resume else R.string.play) + (code?.let { " $it" } ?: "") +
             (left?.let { " · " + stringResource(R.string.time_left, it) } ?: "")
-    Row(horizontalArrangement = Arrangement.spacedBy(px(8)), verticalAlignment = Alignment.CenterVertically) {
+    Row(horizontalArrangement = Arrangement.spacedBy(px(16)), verticalAlignment = Alignment.CenterVertically) {
         AioPillButton(white = true, onClick = { onPlay(false) }, modifier = focusMod.focusRequester(playFocusRequester)) {
             Icon(AioIcons.Play, contentDescription = null, modifier = Modifier.size(px(20)))
             Spacer(Modifier.width(px(8)))
             Text(text = label, fontSize = pxSp(14), fontWeight = FontWeight.Medium)
+        }
+        if (hasTrailer) {
+            AioPillButton(white = false, onClick = onTrailer, modifier = focusMod) {
+                // The same film glyph as the movie page's Trailer
+                FaGlyph(text = stringResource(R.string.fa_film), fontFamily = FontAwesome, fontSize = pxSp(15))
+                Spacer(Modifier.width(px(8)))
+                Text(text = "Trailer", fontSize = pxSp(14), fontWeight = FontWeight.Medium)
+            }
         }
         if (resuming) {
             AioIconButton(
@@ -353,25 +362,18 @@ private fun AioSeriesActions(
             onClick = onShuffle,
             modifier = focusMod,
         )
-        if (hasTrailer) {
-            AioPillButton(white = false, onClick = onTrailer, modifier = focusMod) {
-                Text(text = stringResource(R.string.fa_film), fontFamily = com.github.damontecres.wholphin.ui.FontAwesome, fontSize = pxSp(15))
-                Spacer(Modifier.width(px(8)))
-                Text(text = "Trailer", fontSize = pxSp(14), fontWeight = FontWeight.Medium)
-            }
-        }
         AioIconButton(
             icon = AioIcons.Check,
             contentDescription = stringResource(if (watched) R.string.mark_unwatched else R.string.mark_watched),
             onClick = onWatched,
-            activeTint = if (watched) AioTokens.Brand else null,
+            activeTint = if (watched) AioTokens.WatchedActive else null,
             modifier = focusMod,
         )
         AioIconButton(
             icon = if (favorite) AioIcons.HeartFilled else AioIcons.Heart,
             contentDescription = stringResource(if (favorite) R.string.remove_favorite else R.string.add_favorite),
             onClick = onFavorite,
-            activeTint = if (favorite) Color(0xFFFCA5A5) else null,
+            activeTint = if (favorite) AioTokens.Favorite else null,
             modifier = focusMod,
         )
         AioIconButton(

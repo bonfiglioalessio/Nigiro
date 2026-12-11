@@ -37,6 +37,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.tv.material3.Border
 import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.Icon
@@ -57,22 +59,52 @@ internal fun aioCardBorder(shape: Shape) =
         pressedBorder = Border(BorderStroke(px(3), AioTokens.Ring), shape = shape),
     )
 
-/** Watched: a solid accent disc with a dark check, top right, readable on dark and light posters alike */
+/**
+ * ♥ favourite and ✓ watched as flat icons, only those that apply, in the texts under a card or an episode. The
+ * check path is lower and thinner than the heart's, so it is drawn a bit larger for the same optical size
+ */
 @Composable
-internal fun BoxScope.AioWatchedMark(alignment: Alignment = Alignment.TopStart) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier =
-            Modifier
-                .align(alignment)
-                .padding(px(8))
-                .size(px(28))
-                .clip(CircleShape)
-                .background(AioTokens.Brand)
-                .border(px(1.5), Color.Black.copy(alpha = .35f), CircleShape),
+internal fun AioStatusIcons(
+    favorite: Boolean,
+    watched: Boolean,
+    heartSize: Dp,
+    spacing: Dp,
+    modifier: Modifier = Modifier,
+) {
+    if (!favorite && !watched) return
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(spacing),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier,
     ) {
-        Icon(AioIcons.Check, contentDescription = null, tint = AioTokens.OnBrand, modifier = Modifier.size(px(18)))
+        if (favorite) {
+            Icon(AioIcons.HeartFilled, contentDescription = null, tint = AioTokens.Favorite, modifier = Modifier.size(heartSize))
+        }
+        if (watched) {
+            Icon(AioIcons.Check, contentDescription = null, tint = AioTokens.Watched, modifier = Modifier.size(heartSize * 1.2f))
+        }
     }
+}
+
+/** An age rating ([PG], [TV-14]) or another micro-badge in a flat outlined box, so it doesn't read as one more "·" item */
+@Composable
+fun AioRatingBox(
+    text: String,
+    fontSize: TextUnit,
+    modifier: Modifier = Modifier,
+    color: Color = Color.White.copy(alpha = .9f),
+) {
+    Text(
+        text = text,
+        fontSize = fontSize,
+        fontWeight = FontWeight.Medium,
+        color = color,
+        maxLines = 1,
+        modifier =
+            modifier
+                .border(px(1), AioTokens.RatingBoxBorder, RoundedCornerShape(AioTokens.RatingBoxRadius))
+                .padding(horizontal = px(5), vertical = px(1)),
+    )
 }
 
 /** ProgressBar: h-1 bg-black/60 across the bottom, filled bg-brand-500 (at least 2%) */

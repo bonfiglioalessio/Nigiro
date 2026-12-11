@@ -49,7 +49,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.LaunchedEffect
 import com.github.damontecres.wholphin.ui.cards.UnreleasedEpisodeConfirmDialog
 import androidx.compose.ui.unit.sp
-import com.github.damontecres.wholphin.ui.cards.AioWatchedMark
+import com.github.damontecres.wholphin.ui.cards.AioStatusIcons
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -164,91 +165,67 @@ fun AioNextAiring(episode: BaseItem) {
     }
 }
 
-private val SeasonCardShape = RoundedCornerShape(AioTokens.Radius)
 private val EpisodeCardShape = RoundedCornerShape(AioTokens.RadiusXl)
 private val SmallPillShape = RoundedCornerShape(50)
 
-/** season-poster: 120 px, rounded-lg, dimmed unless current; ring-2 white when current; name below */
+/**
+ * A season as a compact tab, "Stagione 1", above the episodes: the shown season has a light fill, the focused one
+ * is solid white (like Play and the filter tabs), so selection and D-pad focus never look alike. ✓ when watched
+ */
 @Composable
-fun AioSeasonPoster(
+fun AioSeasonChip(
     season: BaseItem,
     selected: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val imageUrlService = LocalImageUrlService.current
-    val url = remember(season.id) { imageUrlService.getItemImageUrl(season, ImageType.PRIMARY, fillWidth = 240) }
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
-    val shape = SeasonCardShape
-    Column(verticalArrangement = Arrangement.spacedBy(px(8)), modifier = modifier.width(px(120))) {
-        Card(
-            onClick = onClick,
-            onLongClick = onLongClick,
-            interactionSource = interaction,
-            shape = CardDefaults.shape(shape),
-            border = aioCardBorder(shape),
-            scale = cardScale(focusedScale = 1f),
-            glow = noCardGlow(),
-            colors = CardDefaults.colors(containerColor = AioTokens.Gray900),
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(2f / 3f),
+    val shape = SmallPillShape
+    Surface(
+        onClick = onClick,
+        onLongClick = onLongClick,
+        interactionSource = interaction,
+        shape = ClickableSurfaceDefaults.shape(shape),
+        colors =
+            ClickableSurfaceDefaults.colors(
+                containerColor = if (selected) Color.White.copy(alpha = .16f) else Color.Transparent,
+                contentColor = if (selected) Color.White else Color.White.copy(alpha = .7f),
+                focusedContainerColor = Color.White,
+                focusedContentColor = AioTokens.Background,
+            ),
+        border =
+            ClickableSurfaceDefaults.border(
+                border =
+                    androidx.tv.material3.Border(
+                        BorderStroke(px(1), if (selected) Color.Transparent else Color.White.copy(alpha = .12f)),
+                        shape = shape,
+                    ),
+                focusedBorder = androidx.tv.material3.Border(BorderStroke(px(1), Color.Transparent), shape = shape),
+            ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
+        modifier = modifier.height(px(40)),
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(px(6)),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxHeight().padding(horizontal = px(16)),
         ) {
-            Box(Modifier.fillMaxSize()) {
-                if (url != null) {
-                    AsyncImage(
-                        model = url,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        // Painter alpha, not Modifier.alpha: that one needs an offscreen layer per dimmed season
-                        alpha = if (selected || focused) 1f else .6f,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .border(
-                            if (selected) px(2) else 1.dp,
-                            if (selected) Color.White else Color.White.copy(alpha = .1f),
-                            shape,
-                        ),
-                )
-                if (season.data.userData?.played == true) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier =
-                            Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(px(6))
-                                .size(px(20))
-                                .clip(CircleShape)
-                                .background(Color.Black.copy(alpha = .6f)),
-                    ) {
-                        Icon(AioIcons.Check, null, tint = Color.White, modifier = Modifier.size(px(14)))
-                    }
-                }
-            }
-        }
-        Text(
-            text = season.name.orEmpty(),
-            fontSize = pxSp(14),
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (selected || focused) Color.White else AioTokens.Muted,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (selected) {
-            // The current season is underlined in the accent
-            Box(
-                Modifier
-                    .width(px(24))
-                    .height(px(2))
-                    .background(AioTokens.Brand),
+            Text(
+                text = season.name.orEmpty(),
+                fontSize = pxSp(15),
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                maxLines = 1,
             )
+            if (season.data.userData?.played == true) {
+                Icon(
+                    AioIcons.Check,
+                    contentDescription = null,
+                    tint = if (focused) AioTokens.Background else AioTokens.Watched,
+                    modifier = Modifier.size(px(17)),
+                )
+            }
         }
     }
 }
@@ -354,10 +331,6 @@ fun AioEpisodeCard(
                         Icon(AioIcons.Play, null, tint = Color.White.copy(alpha = .9f), modifier = Modifier.size(px(48)))
                     }
                 }
-                if (played && (percent <= 0 || percent >= 100)) {
-                    // Same quiet watched mark as the posters
-                    AioWatchedMark()
-                }
                 if (percent > 0 && percent < 100) {
                     Box(
                         Modifier
@@ -376,8 +349,9 @@ fun AioEpisodeCard(
                 }
             }
         }
-        // episode-title: "1. Name", semibold; meta text-sm muted
-        val title = remember(data.indexNumber, data.name) { listOfNotNull(data.indexNumber?.let { "$it." }, data.name).joinToString(" ") }
+        // episode-title: "E1 · Name", semibold; meta text-sm muted, ✓ at its right like under the posters
+        val title =
+            remember(data.indexNumber, data.name) { listOfNotNull(data.indexNumber?.let { "E$it" }, data.name).joinToString(" · ") }
         Text(
             text = title,
             fontSize = pxSp(16),
@@ -388,16 +362,26 @@ fun AioEpisodeCard(
             modifier = Modifier.padding(horizontal = px(2)),
         )
         val meta = remember(episode.id, data.userData) { episodeMeta(episode) }
-        if (meta.isNotEmpty()) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = px(2))) {
-                // The star is drawn in yellow like the AIOStreams score
-                val parts = remember(meta) { meta.split("★ ") }
-                Text(text = parts[0], fontSize = pxSp(14), color = AioTokens.Muted, maxLines = 1)
-                if (parts.size > 1) {
-                    Icon(AioIcons.Star, null, tint = Color(0xFFFACC15), modifier = Modifier.size(px(14)))
-                    Spacer(Modifier.width(px(4)))
-                    Text(text = parts[1], fontSize = pxSp(14), color = AioTokens.Muted, maxLines = 1)
+        val watched = played && (percent <= 0 || percent >= 100)
+        if (meta.isNotEmpty() || watched) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(horizontal = px(2))) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f).clipToBounds()) {
+                    // The star is drawn in yellow like the AIOStreams score
+                    val parts = remember(meta) { meta.split("★ ") }
+                    Text(text = parts[0], fontSize = pxSp(14), color = AioTokens.Muted, maxLines = 1, softWrap = false)
+                    if (parts.size > 1) {
+                        Icon(AioIcons.Star, null, tint = Color(0xFFFACC15), modifier = Modifier.size(px(14)))
+                        Spacer(Modifier.width(px(4)))
+                        Text(text = parts[1], fontSize = pxSp(14), color = AioTokens.Muted, maxLines = 1, softWrap = false)
+                    }
                 }
+                AioStatusIcons(
+                    favorite = false,
+                    watched = watched,
+                    heartSize = px(15),
+                    spacing = px(5),
+                    modifier = Modifier.padding(start = px(8)),
+                )
             }
         }
     }
@@ -446,7 +430,7 @@ fun AioSmallPill(
     }
 }
 
-/** The Episodes section: season posters, "2025 · 6 episodi" + "All episodes", then the episodes row */
+/** The Episodes section: season tabs, "2025 · 6 episodi" + "All episodes", then the 16:9 episodes row */
 @Composable
 fun AioEpisodesSection(
     seasons: List<BaseItem?>,
@@ -480,14 +464,16 @@ fun AioEpisodesSection(
             currentOnSelectSeason(season)
         }
         LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(px(16)),
-            contentPadding = PaddingValues(start = contentStart, end = px(32)),
+            horizontalArrangement = Arrangement.spacedBy(px(10)),
+            verticalAlignment = Alignment.CenterVertically,
+            // Room for the focused tab's scale
+            contentPadding = PaddingValues(start = contentStart, end = px(32), top = px(4), bottom = px(4)),
             modifier = Modifier.focusRestorer(selectedSeasonFocus),
         ) {
             itemsIndexed(seasons, key = { i, s -> s?.id ?: i }) { index, season ->
                 if (season != null) {
                     val selected = season.id == selectedSeasonId
-                    AioSeasonPoster(
+                    AioSeasonChip(
                         season = season,
                         selected = selected,
                         onClick = { onSelectSeason(season) },

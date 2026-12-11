@@ -77,4 +77,30 @@ object AioTokens {
 
     /** The version picker's art: opacity-25 under a paper gradient */
     const val BannerArtAlpha = .25f
+
+    // Nigiro status marks and controls, shared by the cards (Home, Favorites, Search) and the detail pages
+
+    /** ♥ favourite: filled heart, under the cards and on the active favourite button */
+    val Favorite = Color(0xFFE5484D)
+
+    /** ✓ watched under the cards: a plain light check */
+    val Watched = Color(0xFFE5E5E5)
+
+    /** ✓ on the active watched button: green, so on/off reads on a button that is always there */
+    val WatchedActive = Color(0xFF4ADE80)
+
+    /** Round icon buttons and secondary pills (Trailer) of the detail pages, active or not */
+    val ControlFill = Color.White.copy(alpha = .12f)
+    val ControlFillFocused = Color.White.copy(alpha = .2f)
+
+    /** Background tint of an active ✓ / ♥ button, in its own colour */
+    const val ActiveTintAlpha = .15f
+
+    /** Age rating box ([PG], [TV-14]) and other micro-badges */
+    val RatingBoxBorder = Color.White.copy(alpha = .28f)
+    val RatingBoxRadius = px(4)
+
+    /** The expanded card's focus border */
+    val ExpandedCardBorder = Color(0xFFE8E8E8)
+    val ExpandedCardBorderWidth = px(2)
 }

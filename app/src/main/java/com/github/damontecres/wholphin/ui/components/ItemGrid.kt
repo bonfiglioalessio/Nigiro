@@ -1,5 +1,8 @@
 package com.github.damontecres.wholphin.ui.components
 
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.runtime.mutableIntStateOf
@@ -427,8 +430,18 @@ fun ItemGrid(
             ) {
                 // AIOStreams page title: left, like the Explore header, with the filter on the right
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    // Favourites are one plain list: "Preferiti · 12", the count in a quiet grey
+                    val count = st.data.size.takeIf { destination.explore?.favorites == true }
                     Text(
-                        text = destination.title.getString(),
+                        text =
+                            buildAnnotatedString {
+                                append(destination.title.getString())
+                                count?.let {
+                                    withStyle(SpanStyle(color = NigiroPalette.Text.copy(alpha = .4f), fontWeight = FontWeight.Normal)) {
+                                        append("  ·  $it")
+                                    }
+                                }
+                            },
                         style = NigiroDimens.RowTitle.copy(fontSize = 26.sp, lineHeight = 30.sp),
                         color = NigiroPalette.Text,
                         maxLines = 1,
