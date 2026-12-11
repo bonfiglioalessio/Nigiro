@@ -460,10 +460,13 @@ fun PlaybackButtons(
             // Play is larger than the other buttons: all of them sit on its centre line
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Hidden, not greyed out, when there is nothing before or after
-            if (previousEnabled) {
+            // Previous and next always come as a pair, so Play stays in the middle of the screen: the missing one
+            // is greyed out (and skipped by the remote). Neither is shown when there is nothing before or after
+            val showSkips = previousEnabled || nextEnabled
+            if (showSkips) {
                 PlaybackButton(
                     iconRes = R.drawable.baseline_skip_previous_24,
+                    enabled = previousEnabled,
                     onClick = {
                         onControllerInteraction.invoke()
                         onPlaybackActionClick.invoke(PlaybackAction.Previous)
@@ -508,9 +511,10 @@ fun PlaybackButtons(
             ) {
                 SeekStepIcon(seconds = seekForward.inWholeSeconds, forward = true)
             }
-            if (nextEnabled) {
+            if (showSkips) {
                 PlaybackButton(
                     iconRes = R.drawable.baseline_skip_next_24,
+                    enabled = nextEnabled,
                     onClick = {
                         onControllerInteraction.invoke()
                         onPlaybackActionClick.invoke(PlaybackAction.Next)
