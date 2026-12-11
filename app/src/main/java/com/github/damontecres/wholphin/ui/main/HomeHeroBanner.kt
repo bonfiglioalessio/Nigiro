@@ -343,7 +343,7 @@ private fun HeroMeta(slide: HeroSlide) {
         remember(slide) {
             val length =
                 if (data.type == BaseItemKind.SERIES) {
-                    data.childCount?.takeIf { it > 0 }?.let { if (it == 1) "1 stagione" else "$it stagioni" }
+                    slide.seasonCount?.let { if (it == 1) "1 stagione" else "$it stagioni" }
                 } else {
                     aioDuration(data.runTimeTicks)
                 }

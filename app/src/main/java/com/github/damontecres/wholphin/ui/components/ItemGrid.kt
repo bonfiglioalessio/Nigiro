@@ -1,5 +1,11 @@
 package com.github.damontecres.wholphin.ui.components
 
+import com.github.damontecres.wholphin.util.seasonCount
+import org.jellyfin.sdk.model.api.BaseItemKind
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import com.github.damontecres.wholphin.ui.theme.AioTokens
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -229,7 +235,7 @@ class ItemGridViewModel
                                 sortBy = sort.itemSortBy(),
                                 sortOrder = sort.itemSortOrder(),
                                 // Provider ids and sources let a streamed favourite be matched to its downloaded copy
-                                fields = SlimItemFields + listOf(ItemFields.PROVIDER_IDS, ItemFields.MEDIA_SOURCES),
+                                fields = FavoriteItemFields,
                             )
                         val rawItems =
                             api.itemsApi
@@ -239,9 +245,11 @@ class ItemGridViewModel
                             localTwinService
                                 .replaceWithLocalTwins(
                                     rawItems,
-                                    SlimItemFields + listOf(ItemFields.PROVIDER_IDS, ItemFields.MEDIA_SOURCES),
+                                    FavoriteItemFields,
                                 ).map { BaseItem.from(it, api, useSeriesForPrimary = true) }
                         _state.update { it.copy(items = DataLoadingState.Success(items)) }
+                        val seasons = seasonCounts(items)
+                        _state.update { it.copy(seasonCounts = seasons) }
                     } catch (ex: CancellationException) {
                         throw ex
                     } catch (ex: Exception) {
@@ -250,6 +258,21 @@ class ItemGridViewModel
                     }
                 }
         }
+
+        /**
+         * The real number of seasons of each favourite show for the preview: the server's child count also has the
+         * specials and the duplicate seasons of a show that is both streamed and on disk
+         */
+        private suspend fun seasonCounts(items: List<BaseItem>): Map<UUID, Int> =
+            coroutineScope {
+                items
+                    .filter { it.data.type == BaseItemKind.SERIES }
+                    .map { series ->
+                        async { api.seasonCount(serverRepository.currentUser?.id, series.id)?.let { series.id to it } }
+                    }.awaitAll()
+                    .filterNotNull()
+                    .toMap()
+            }
 
         // The current titles stay on screen until the new ones are loaded, so focus on the filter is not lost
         private fun load(
@@ -367,11 +390,17 @@ class ItemGridViewModel
         override fun sendReportFor(itemId: UUID) = serverReportService.sendMediaReportFor(itemId)
     }
 
+// Provider ids and sources match a streamed favourite to its copy on disk
+private val FavoriteItemFields =
+    SlimItemFields + listOf(ItemFields.PROVIDER_IDS, ItemFields.MEDIA_SOURCES)
+
 data class ItemGridState(
     val items: DataLoadingState<List<BaseItem?>> = DataLoadingState.Pending,
     // Null when the grid was not opened from Explore and has no filter
     val exploreFilter: HomeMediaFilter? = null,
     val exploreSort: ExploreSort? = null,
+    // Favourites only: the seasons of each show, for the preview
+    val seasonCounts: Map<UUID, Int> = emptyMap(),
 )
 
 /**
@@ -422,6 +451,32 @@ fun ItemGrid(
                 focusRequester.tryRequestFocus()
             }
 
+            val source = destination.explore
+            if (source?.favorites == true) {
+                FavoritesScreen(
+                    title = destination.title.getString(),
+                    items = st.data,
+                    seasonCounts = state.seasonCounts,
+                    filter = state.exploreFilter ?: source.filter,
+                    onSelectFilter = viewModel::setExploreFilter,
+                    sortOptions = source.sortOptions(),
+                    sort = state.exploreSort ?: source.defaultSort(),
+                    onSelectSort = viewModel::setExploreSort,
+                    onClickItem = { index, item ->
+                        position = index
+                        viewModel.navigateTo(item.destination(index))
+                    },
+                    onLongClickItem = { index, item ->
+                        position = index
+                        contextMenu.showContextMenu(index, item)
+                    },
+                    firstFocusRequester = focusRequester,
+                    filterFocusRequester = filterFocusRequester,
+                    modifier = modifier,
+                )
+                contextMenu.Compose()
+                return
+            }
             val density = LocalDensity.current
             Column(
                 verticalArrangement = Arrangement.spacedBy(NigiroDimens.TitleGap),
@@ -505,7 +560,7 @@ fun ItemGrid(
 
 /** AIOStreams sort select: a pill with the current order, opening the item menu with the choices */
 @Composable
-private fun ExploreSortButton(
+internal fun ExploreSortButton(
     options: List<ExploreSort>,
     selected: ExploreSort,
     onSelect: (ExploreSort) -> Unit,
@@ -564,11 +619,11 @@ private fun ExploreSortButton(
 private val HeaderControlHeight = 36.dp
 private val HeaderPill = RoundedCornerShape(50)
 
-// Outlined and transparent; focused white with black text, like the hero buttons
+// Flat dark translucent fill like the hero's and the details' secondary buttons; focused white with black text
 @Composable
 private fun headerButtonColors() =
     ButtonDefaults.colors(
-        containerColor = Color.Transparent,
+        containerColor = AioTokens.ControlFill,
         contentColor = NigiroPalette.TextSecondary,
         focusedContainerColor = Color.White,
         focusedContentColor = Color.Black,
@@ -579,7 +634,7 @@ private fun headerButtonColors() =
 @Composable
 private fun headerButtonBorder(shape: androidx.compose.ui.graphics.Shape) =
     ButtonDefaults.border(
-        border = Border(BorderStroke(1.dp, Color.White.copy(alpha = 0.15f)), shape = shape),
+        border = Border(BorderStroke(1.dp, Color.Transparent), shape = shape),
         focusedBorder = Border(BorderStroke(1.dp, Color.Transparent), shape = shape),
     )
 

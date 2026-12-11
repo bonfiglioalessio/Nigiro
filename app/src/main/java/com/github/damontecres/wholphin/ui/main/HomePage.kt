@@ -1,5 +1,6 @@
 package com.github.damontecres.wholphin.ui.main
 
+import com.github.damontecres.wholphin.ui.theme.AioTokens
 import com.github.damontecres.wholphin.ui.detail.movie.VersionPickerDialog
 import android.graphics.Bitmap
 import androidx.compose.foundation.BorderStroke
@@ -787,8 +788,8 @@ internal fun HomeMediaFilterBar(
         modifier =
             modifier
                 .height(36.dp)
-                .background(Color.White.copy(alpha = 0.06f), trackShape)
-                .border(1.dp, Color.White.copy(alpha = 0.10f), trackShape)
+                // Flat, like the other secondary controls: a translucent track with no border
+                .background(AioTokens.ControlFill, trackShape)
                 .padding(3.dp)
                 .focusGroup(),
     ) {
@@ -800,8 +801,9 @@ internal fun HomeMediaFilterBar(
                 shape = ButtonDefaults.shape(shape),
                 colors =
                     ButtonDefaults.colors(
-                        containerColor = if (selected) Color.White.copy(alpha = 0.16f) else Color.Transparent,
-                        contentColor = if (selected) Color.White else Color.White.copy(alpha = 0.8f),
+                        // Selected: a mid-grey pill; the remote's focus alone is solid white
+                        containerColor = if (selected) Color.White.copy(alpha = 0.22f) else Color.Transparent,
+                        contentColor = if (selected) Color.White else Color.White.copy(alpha = 0.75f),
                         focusedContainerColor = Color.White,
                         focusedContentColor = NigiroPalette.Background,
                     ),

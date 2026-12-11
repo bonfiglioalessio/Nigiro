@@ -26,6 +26,8 @@ data class HeroSlide(
     val backdropUrl: String?,
     val isFavorite: Boolean,
     val logoUrl: String? = null,
+    // Shows only, filled in after the slides are built: the real number of seasons, specials left out
+    val seasonCount: Int? = null,
 )
 
 data class PlatformTile(

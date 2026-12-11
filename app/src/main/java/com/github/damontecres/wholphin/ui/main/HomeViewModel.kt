@@ -1,5 +1,9 @@
 package com.github.damontecres.wholphin.ui.main
 
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import com.github.damontecres.wholphin.util.seasonCount
 import org.jellyfin.sdk.model.api.ItemFields
 import com.github.damontecres.wholphin.data.ItemPlaybackRepository
 import com.github.damontecres.wholphin.services.LocalTwinService
@@ -131,8 +135,25 @@ class HomeViewModel
         private var catalogsLoadedAtMs: Long = 0L
         private val catalogMutex = Mutex()
 
+        // Seasons of the hero's shows, kept across rebuilds of the slides (they are rebuilt with every filter)
+        private val heroSeasonCounts = mutableMapOf<UUID, Int>()
+
         init {
             datePlayedService.invalidateAll()
+            // The server's child count is off for shows (specials, streamed + on-disk copies): count their seasons
+            viewModelScope.launch {
+                state.map { it.heroSlides }.distinctUntilChanged().collectLatest { slides ->
+                    slides
+                        .filter { it.item.data.type == BaseItemKind.SERIES && it.item.id !in heroSeasonCounts }
+                        .forEach { slide ->
+                            api.seasonCount(serverRepository.currentUser?.id, slide.item.id)?.let {
+                                heroSeasonCounts[slide.item.id] = it
+                            }
+                        }
+                    val counted = slides.map { it.copy(seasonCount = heroSeasonCounts[it.item.id]) }
+                    if (counted != slides) _state.update { st -> if (st.heroSlides == slides) st.copy(heroSlides = counted) else st }
+                }
+            }
             serverRepository.currentUserDtoFlow
                 .combinePair(remoteConfigService.config)
                 .collectLatestIn(viewModelScope) { (userDto, remoteConfig) ->
@@ -482,8 +503,7 @@ class HomeViewModel
                         userId = userId,
                         parentId = uuid,
                         limit = limit,
-                        // Catalogs feed the hero, which shows a show's season count
-                        fields = HeroItemFields,
+                        fields = HomeItemFields,
                         enableTotalRecordCount = false,
                     )
                 GetItemsRequestHandler
@@ -695,7 +715,7 @@ class HomeViewModel
                         includeItemTypes = listOf(kind),
                         sortBy = listOf(ItemSortBy.PREMIERE_DATE, ItemSortBy.DATE_CREATED),
                         sortOrder = listOf(SortOrder.DESCENDING, SortOrder.DESCENDING),
-                        fields = HeroItemFields,
+                        fields = HomeItemFields,
                         maxPremiereDate = LocalDateTime.now(),
                         isUnaired = false,
                         enableTotalRecordCount = false,
@@ -979,5 +999,3 @@ data class HomeState(
             )
     }
 }
-
-private val HeroItemFields = HomeItemFields + ItemFields.CHILD_COUNT

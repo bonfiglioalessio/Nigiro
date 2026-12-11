@@ -52,12 +52,15 @@ import com.github.damontecres.wholphin.ui.theme.AioTokens
 
 /** ring-1 ring-white/5 at rest, the TV focus ring ([data-tv] ring-[3px], --ring) when focused */
 @Composable
-internal fun aioCardBorder(shape: Shape) =
-    CardDefaults.border(
-        border = Border(BorderStroke(px(1), AioTokens.BorderFaint), shape = shape),
-        focusedBorder = Border(BorderStroke(px(3), AioTokens.Ring), shape = shape),
-        pressedBorder = Border(BorderStroke(px(3), AioTokens.Ring), shape = shape),
-    )
+internal fun aioCardBorder(
+    shape: Shape,
+    ring: Color = AioTokens.Ring,
+    ringWidth: Dp = px(3),
+) = CardDefaults.border(
+    border = Border(BorderStroke(px(1), AioTokens.BorderFaint), shape = shape),
+    focusedBorder = Border(BorderStroke(ringWidth, ring), shape = shape),
+    pressedBorder = Border(BorderStroke(ringWidth, ring), shape = shape),
+)
 
 /**
  * ♥ favourite and ✓ watched as flat icons, only those that apply, in the texts under a card or an episode. The

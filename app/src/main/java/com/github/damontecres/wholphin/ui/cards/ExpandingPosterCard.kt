@@ -121,6 +121,8 @@ fun ExpandingPosterCard(
     // The items next to this one: while it is focused their backdrop and logo are loaded ahead, so moving on
     // shows the expanded card complete at once instead of filling in
     prefetchNeighbors: (() -> List<BaseItem?>)? = null,
+    // Plain posters only: the soft white ring and a slight scale of the Favourites grid, instead of the beige ring
+    softFocus: Boolean = false,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val focused by interactionSource.collectIsFocusedAsState()
@@ -197,6 +199,7 @@ fun ExpandingPosterCard(
                     }
                 },
                 inline = inline,
+                softFocus = softFocus,
                 modifier =
                     Modifier
                         .padding(start = rankGlyph.posterOffset)
@@ -229,6 +232,7 @@ fun ExpandingPosterCard(
                 }
             },
             inline = inline,
+            softFocus = softFocus,
             modifier = rootMod.width(if (inline) wideWidth else posterWidth),
         )
     }
@@ -249,6 +253,7 @@ private fun PosterCardColumn(
     onLongClick: () -> Unit,
     offsetXProvider: () -> Int,
     inline: Boolean,
+    softFocus: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val data = item?.data
@@ -265,8 +270,13 @@ private fun PosterCardColumn(
                 onLongClick = onLongClick,
                 interactionSource = interactionSource,
                 shape = CardDefaults.shape(shape),
-                border = if (expanded) noCardBorder() else aioCardBorder(shape),
-                scale = cardScale(focusedScale = 1f),
+                border =
+                    when {
+                        expanded -> noCardBorder()
+                        softFocus -> aioCardBorder(shape, AioTokens.ExpandedCardBorder, AioTokens.ExpandedCardBorderWidth)
+                        else -> aioCardBorder(shape)
+                    },
+                scale = cardScale(focusedScale = if (softFocus) 1.04f else 1f),
                 glow = noCardGlow(),
                 colors = CardDefaults.colors(containerColor = if (expanded) Color.Transparent else AioTokens.Gray900),
                 modifier = Modifier.fillMaxSize(),
