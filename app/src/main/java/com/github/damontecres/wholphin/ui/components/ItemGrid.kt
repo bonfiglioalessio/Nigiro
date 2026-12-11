@@ -6,7 +6,6 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.runtime.mutableIntStateOf
-import com.github.damontecres.wholphin.ui.cards.OverlaySpan
 import android.content.Context
 import com.github.damontecres.wholphin.ui.AioIcons
 import com.github.damontecres.wholphin.ui.FaGlyph
@@ -606,11 +605,10 @@ internal fun HeaderIconButton(
     }
 }
 
-private const val GridOverlayColumns = 3
-
 /**
- * A grid of the Home poster cards that expand in overlay when focused: each line is its own row, keeping every
- * poster slot at fixed width so neighbors never shift while the expanded overlay stays clamped within the row.
+ * A grid of the Home poster cards: each line is its own row and, like the Home rows, the focused card widens in
+ * place and pushes the next ones along (they scroll off to the right and come back as the focus moves on). An
+ * overlay over the neighbors hid two of them, so a line of 6 looked like 4.
  */
 @Composable
 private fun ExpandingPosterGrid(
@@ -634,11 +632,6 @@ private fun ExpandingPosterGrid(
         val cardWidth = (maxWidth - NigiroDimens.CardGap * (columns - 1)) / columns
         val cardHeight = cardWidth / AspectRatios.TALL
         val rows = (items.size + columns - 1) / columns
-        // The expanded card covers whole columns, so no sliver of a poster shows beside it; the cards it covers
-        // hide (titles too), and the focused one keeps its slot, so nothing in the grid moves
-        val spanColumns = minOf(GridOverlayColumns, columns)
-        val spanWidth = cardWidth * spanColumns + NigiroDimens.CardGap * (spanColumns - 1)
-        var focusedIndex by remember { mutableIntStateOf(-1) }
         LazyColumn(
             verticalArrangement = Arrangement.spacedBy(NigiroDimens.CardGap),
             contentPadding = PaddingValues(top = 8.dp, bottom = 48.dp),
@@ -662,14 +655,6 @@ private fun ExpandingPosterGrid(
                         val index = first + column
                         // Reading the pager position loads its page
                         val item = items[index]
-                        val spanStart = minOf(column, columns - spanColumns)
-                        val overlaySpan =
-                            remember(column, spanWidth) {
-                                OverlaySpan(
-                                    width = spanWidth,
-                                    offset = (cardWidth + NigiroDimens.CardGap) * (spanStart - column),
-                                )
-                            }
                         ExpandingPosterCard(
                             item = item,
                             onClick = { item?.let { onClick(index, it) } },
@@ -677,29 +662,8 @@ private fun ExpandingPosterGrid(
                             cardHeight = cardHeight,
                             onDisk = item?.isOnDisk() == true,
                             showFavorite = showFavorite,
-                            // Fixed columns: the wide card is drawn over the neighbors instead of pushing them off-screen
-                            pushNeighbors = false,
-                            overlaySpan = overlaySpan,
                             prefetchNeighbors = { listOf(items.getOrNull(index + 1), items.getOrNull(index - 1)) },
-                            modifier =
-                                (if (index == 0) Modifier.focusRequester(firstFocusRequester) else Modifier)
-                                    .onFocusChanged {
-                                        if (it.isFocused) {
-                                            focusedIndex = index
-                                        } else if (focusedIndex == index) {
-                                            focusedIndex = -1
-                                        }
-                                    }.graphicsLayer {
-                                        // Read in the draw phase: covered cards hide without recomposing the grid
-                                        val focused = focusedIndex
-                                        val focusedColumn = focused - first
-                                        val covered =
-                                            focused != index &&
-                                                focusedColumn in 0 until columns &&
-                                                items.getOrNull(focused) != null &&
-                                                column - minOf(focusedColumn, columns - spanColumns) in 0 until spanColumns
-                                        alpha = if (covered) 0f else 1f
-                                    },
+                            modifier = if (index == 0) Modifier.focusRequester(firstFocusRequester) else Modifier,
                         )
                     }
                 }
