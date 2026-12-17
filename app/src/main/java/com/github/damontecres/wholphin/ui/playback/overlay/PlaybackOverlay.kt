@@ -39,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -103,16 +104,11 @@ fun PlaybackOverlay(
     var seekProgressPercent = (seekProgressMs.toDouble() / player.duration).toFloat()
 
     val density = LocalDensity.current
-    // The title's logo goes above the seek bar, in place of the title text (no logo in the top corner)
-    val logoImageUrl = LocalImageUrlService.current.rememberImageUrl(item, ImageType.LOGO, fillWidth = 600, fillHeight = 128)
+    val logoImageUrl = LocalImageUrlService.current.rememberImageUrl(item, ImageType.LOGO, fillWidth = 480, fillHeight = 200)
 
     val titleHeight =
-        remember(item?.title, logoImageUrl, density) {
-            when {
-                logoImageUrl.isNotNullOrBlank() -> PlayerLogoHeight
-                item?.title.isNotNullOrBlank() -> with(density) { titleTextSize.toDp() }
-                else -> 0.dp
-            }
+        remember(item?.title, density) {
+            if (item?.title.isNotNullOrBlank()) with(density) { titleTextSize.toDp() } else 0.dp
         }
     val subtitleHeight = with(density) { subtitleTextSize.toDp() }
 
@@ -135,12 +131,14 @@ fun PlaybackOverlay(
             exit = fadeOut(),
             modifier = Modifier.matchParentSize(),
         ) {
-            // Background scrim for OSD readability: only behind the title, seek bar and buttons, the upper half
-            // of the frame stays as it is
+            // Background scrim for OSD readability: gentle fade behind the top-left logo / top-right clock
+            // and darker gradient behind the bottom controls, leaving the middle of the frame untouched
             val scrimBrush =
                 remember {
                     Brush.verticalGradient(
-                        .42f to Color.Transparent,
+                        0f to Color.Black.copy(alpha = 0.50f),
+                        .22f to Color.Transparent,
+                        .45f to Color.Transparent,
                         .72f to Color.Black.copy(alpha = 0.55f),
                         1f to Color.Black.copy(alpha = 0.85f),
                     )
@@ -216,7 +214,6 @@ fun PlaybackOverlay(
                                     controllerHeight = with(density) { it.size.height.toDp() }
                                 },
                         seekBarInteractionSource = seekBarInteractionSource,
-                        logoUrl = logoImageUrl,
                     )
                 }
 
@@ -300,7 +297,30 @@ fun PlaybackOverlay(
             }
         }
 
-        // Top: only the clock
+        // Top-left: title logo
+        var logoFailed by remember(logoImageUrl) { mutableStateOf(false) }
+        AnimatedVisibility(
+            visible = !showDebugInfo && logoImageUrl.isNotNullOrBlank() && !logoFailed && controllerViewState.controlsVisible,
+            enter = slideIn { IntOffset(x = -it.width / 2, y = -it.height / 2) } + fadeIn(),
+            exit = slideOut { IntOffset(x = -it.width / 2, y = -it.height / 2) } + fadeOut(),
+            modifier =
+                Modifier
+                    .align(Alignment.TopStart),
+        ) {
+            AsyncImage(
+                model = logoImageUrl,
+                contentDescription = item?.title ?: "Logo",
+                contentScale = ContentScale.Fit,
+                alignment = Alignment.TopStart,
+                onError = { logoFailed = true },
+                modifier =
+                    Modifier
+                        .padding(horizontal = 24.dp, vertical = 16.dp)
+                        .size(width = 240.dp, height = 100.dp),
+            )
+        }
+
+        // Top-right: clock
         AnimatedVisibility(
             visible = !showDebugInfo && showClock && controllerViewState.controlsVisible,
             enter = slideIn { IntOffset(x = it.width / 2, y = -it.height / 2) } + fadeIn(),

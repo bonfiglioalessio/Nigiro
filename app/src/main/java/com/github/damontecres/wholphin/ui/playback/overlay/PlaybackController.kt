@@ -4,9 +4,6 @@ import com.github.damontecres.wholphin.ui.seasonEpisodePadded
 import org.jellyfin.sdk.model.api.BaseItemKind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.foundation.layout.size
-import androidx.compose.ui.layout.ContentScale
-import coil3.compose.AsyncImage
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.animateDpAsState
@@ -71,7 +68,6 @@ fun PlaybackController(
     onChangeState: (OverlayViewState) -> Unit,
     modifier: Modifier = Modifier,
     seekBarInteractionSource: MutableInteractionSource = remember { MutableInteractionSource() },
-    logoUrl: String? = null,
 ) {
     Column(
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -80,7 +76,6 @@ fun PlaybackController(
         Controller(
             title = item?.title,
             subtitle = item?.playerSubtitle,
-            logoUrl = logoUrl,
             player = player,
             controllerViewState = controllerViewState,
             showPlay = showPlay,
@@ -134,10 +129,6 @@ fun PlaybackController(
 internal val titleTextSize = 28.sp
 internal val subtitleTextSize = 18.sp
 
-/** The title's logo above the seek bar: the only title on screen, the top of the frame stays free */
-internal val PlayerLogoHeight = 64.dp
-private val PlayerLogoWidth = 300.dp
-
 /** Tabular digits: times and the end time don't shift sideways every second */
 internal const val TabularNumbers = "tnum"
 
@@ -175,7 +166,6 @@ fun Controller(
     currentSegment: MediaSegmentDto?,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
-    logoUrl: String? = null,
     seekBarInteractionSource: MutableInteractionSource = remember { MutableInteractionSource() },
 ) {
     val seekBarFocused by seekBarInteractionSource.collectIsFocusedAsState()
@@ -200,29 +190,17 @@ fun Controller(
                     .padding(start = 16.dp)
                     .offset(y = verticalOffset),
         ) {
-            // The logo, or the title cut at its end (never in the middle of a sentence)
-            var logoFailed by remember(logoUrl) { mutableStateOf(false) }
-            if (logoUrl != null && !logoFailed) {
-                AsyncImage(
-                    model = logoUrl,
-                    contentDescription = title,
-                    contentScale = ContentScale.Fit,
-                    alignment = Alignment.BottomStart,
-                    onError = { logoFailed = true },
-                    modifier = Modifier.size(width = PlayerLogoWidth, height = PlayerLogoHeight),
+            // Title cut at its end (never in the middle of a sentence)
+            title?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontSize = titleTextSize,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth(.75f),
                 )
-            } else {
-                title?.let {
-                    Text(
-                        text = it,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontSize = titleTextSize,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.fillMaxWidth(.75f),
-                    )
-                }
             }
             Row(
                 horizontalArrangement = Arrangement.SpaceBetween,
