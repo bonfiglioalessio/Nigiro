@@ -23,7 +23,6 @@ import android.content.Context
 import com.github.damontecres.wholphin.ui.theme.px
 import com.github.damontecres.wholphin.ui.theme.pxSp
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -543,10 +542,10 @@ private fun ExpandedCardOverlay(
                         placeable.place(offsetXProvider(), 0)
                     }
                 }.clip(shape)
-                .border(AioTokens.ExpandedCardBorderWidth, AioTokens.ExpandedCardBorder, shape)
                 .testTag("expanded_poster_overlay"),
     ) {
         ExpandedContent(item, onDisk, wideWidth, cardHeight, posterWidth)
+        FocusRing(shape = shape, color = AioTokens.ExpandedCardBorder, width = AioTokens.ExpandedCardBorderWidth)
     }
 }
 

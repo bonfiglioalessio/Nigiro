@@ -116,12 +116,10 @@ internal fun FlatTvCard(
             Modifier
         }
     val borderMod =
-        when {
-            focused && showFocusedBorder && focusedBorderColor != Color.Unspecified && focusedBorderWidth > 0.dp ->
-                Modifier.border(focusedBorderWidth, focusedBorderColor, shape)
-            !focused && unfocusedBorderColor != Color.Unspecified && unfocusedBorderWidth > 0.dp ->
-                Modifier.border(unfocusedBorderWidth, unfocusedBorderColor, shape)
-            else -> Modifier
+        if (!focused && unfocusedBorderColor != Color.Unspecified && unfocusedBorderWidth > 0.dp) {
+            Modifier.border(unfocusedBorderWidth, unfocusedBorderColor, shape)
+        } else {
+            Modifier
         }
     val dpadKeyMod =
         Modifier.onPreviewKeyEvent { event ->
@@ -186,8 +184,12 @@ internal fun FlatTvCard(
                     onClick = onClick,
                     onLongClick = onLongClick,
                 ).then(borderMod),
-        content = content,
-    )
+    ) {
+        content()
+        if (focused && showFocusedBorder && focusedBorderColor != Color.Unspecified && focusedBorderWidth > 0.dp) {
+            FocusRing(shape = shape, color = focusedBorderColor, width = focusedBorderWidth)
+        }
+    }
 }
 
 private class FlatTvCardKeyState {
