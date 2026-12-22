@@ -36,7 +36,7 @@ fun HomeAppsRow(
     val currentOnOpenAllApps by rememberUpdatedState(onOpenAllApps)
 
     Column(
-        verticalArrangement = Arrangement.spacedBy(NigiroDimens.TitleGap),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
         modifier = modifier.fillMaxWidth(),
     ) {
         ItemRowTitle(
@@ -50,8 +50,8 @@ fun HomeAppsRow(
                 PaddingValues(
                     start = NigiroDimens.ContentStart,
                     end = NigiroDimens.ContentEnd,
-                    top = 6.dp,
-                    bottom = 6.dp,
+                    top = 5.dp,
+                    bottom = 5.dp,
                 ),
             modifier =
                 Modifier
@@ -71,8 +71,8 @@ fun HomeAppsRow(
                     app = app,
                     pinned = true,
                     showPinBadge = false,
-                    width = NigiroDimens.PlatformTileWidth,
-                    height = NigiroDimens.PlatformTileHeight,
+                    width = NigiroDimens.AppTileWidth,
+                    height = NigiroDimens.AppTileHeight,
                     onClick = onClick,
                     onLongClick = onLongClick,
                     modifier = if (index == 0) Modifier.focusRequester(rowFocusRequester) else Modifier,
@@ -80,8 +80,8 @@ fun HomeAppsRow(
             }
             item(key = "all_apps_tile", contentType = "launcher_all_apps") {
                 AllAppsTileCard(
-                    width = NigiroDimens.PlatformTileWidth,
-                    height = NigiroDimens.PlatformTileHeight,
+                    width = NigiroDimens.AppTileWidth,
+                    height = NigiroDimens.AppTileHeight,
                     onClick = { currentOnOpenAllApps() },
                     modifier = if (apps.isEmpty()) Modifier.focusRequester(rowFocusRequester) else Modifier,
                 )

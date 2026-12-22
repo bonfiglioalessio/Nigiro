@@ -600,6 +600,7 @@ fun StremioHomeContent(
         }
     val defaultBringIntoViewSpec = LocalBringIntoViewSpec.current
     var isHeroFocused by remember { mutableStateOf(false) }
+    var isAppsRowFocused by remember { mutableStateOf(false) }
     var isFilterFocused by remember { mutableStateOf(false) }
     val stremioBringIntoViewSpec =
         remember(spaceAbovePx) {
@@ -610,8 +611,8 @@ fun StremioHomeContent(
                     containerSize: Float,
                 ): Float =
                     when {
-                        // Hero scrolls to index 0 via LaunchedEffect so bottom-aligned buttons never clip the banner top
-                        isHeroFocused -> 0f
+                        // Hero and App row stay pinned to the top so the initial fold never jumps
+                        isHeroFocused || isAppsRowFocused -> 0f
                         isFilterFocused && offset >= spaceAbovePx && offset + size <= containerSize - spaceAbovePx -> 0f
                         else -> offset - spaceAbovePx
                     }
@@ -623,8 +624,8 @@ fun StremioHomeContent(
     val currentCatalogStartIndex by rememberUpdatedState(catalogStartIndex)
 
     LaunchedEffect(listState) {
-        snapshotFlow { isHeroFocused }.collectLatest { focused ->
-            if (focused) {
+        snapshotFlow { isHeroFocused || isAppsRowFocused }.collectLatest { pinnedTop ->
+            if (pinnedTop) {
                 listState.scrollToItem(0)
             }
         }
@@ -700,6 +701,24 @@ fun StremioHomeContent(
                     }
                 }
 
+                item(key = "launcher_apps_row", contentType = "launcher_apps") {
+                    CompositionLocalProvider(
+                        LocalBringIntoViewSpec provides defaultBringIntoViewSpec,
+                    ) {
+                        HomeAppsRow(
+                            apps = pinnedApps,
+                            onLaunchApp = onLaunchApp,
+                            onLongClickApp = onLongClickApp,
+                            onOpenAllApps = onOpenAllApps,
+                            rowFocusRequester = appsRowFocusRequester,
+                            modifier =
+                                Modifier
+                                    .padding(start = NigiroDimens.HeroBleedStart, end = NigiroDimens.HeroBleedEnd)
+                                    .onFocusChanged { isAppsRowFocused = it.hasFocus },
+                        )
+                    }
+                }
+
                 if (continueRowIndex == 0) {
                     val continueRow = homeRows[0]
                     item(key = "stremio_continue_watching", contentType = "continue_watching") {
@@ -723,21 +742,6 @@ fun StremioHomeContent(
                                         .padding(start = NigiroDimens.HeroBleedStart, end = NigiroDimens.HeroBleedEnd),
                             )
                         }
-                    }
-                }
-
-                item(key = "launcher_apps_row", contentType = "launcher_apps") {
-                    CompositionLocalProvider(
-                        LocalBringIntoViewSpec provides defaultBringIntoViewSpec,
-                    ) {
-                        HomeAppsRow(
-                            apps = pinnedApps,
-                            onLaunchApp = onLaunchApp,
-                            onLongClickApp = onLongClickApp,
-                            onOpenAllApps = onOpenAllApps,
-                            rowFocusRequester = appsRowFocusRequester,
-                            modifier = Modifier.padding(start = NigiroDimens.HeroBleedStart, end = NigiroDimens.HeroBleedEnd),
-                        )
                     }
                 }
 
@@ -827,7 +831,7 @@ fun StremioHomeContent(
                     .fillMaxWidth()
                     .bleedHorizontally(NigiroDimens.HeroBleedStart, NigiroDimens.HeroBleedEnd)
                     .height(TopFadeHeight)
-                    .graphicsLayer { alpha = if (showTopFade && !isHeroFocused) 1f else 0f }
+                    .graphicsLayer { alpha = if (showTopFade && !isHeroFocused && !isAppsRowFocused) 1f else 0f }
                     .background(TopFadeBrush),
         )
         when (loadingState) {

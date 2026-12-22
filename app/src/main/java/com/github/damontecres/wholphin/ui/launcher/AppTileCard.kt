@@ -74,7 +74,12 @@ fun AppTileCard(
                 preferBanner = true,
             )
     }
-    val iconSize = if (height >= 90.dp) 44.dp else 32.dp
+    val iconSize =
+        when {
+            height >= 90.dp -> 44.dp
+            height >= 64.dp -> 32.dp
+            else -> 24.dp
+        }
     val labelSize = if (height >= 90.dp) 13.sp else 11.sp
 
     val currentOnClick by rememberUpdatedState(onClick)
@@ -199,12 +204,12 @@ fun AllAppsTileCard(
                 imageVector = AioIcons.Grid,
                 contentDescription = null,
                 tint = NigiroPalette.Text,
-                modifier = Modifier.size(22.dp),
+                modifier = Modifier.size(if (height >= 64.dp) 22.dp else 18.dp),
             )
             Text(
                 text = stringResource(R.string.launcher_all_apps),
                 color = NigiroPalette.Text,
-                fontSize = 12.sp,
+                fontSize = if (height >= 64.dp) 12.sp else 11.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
