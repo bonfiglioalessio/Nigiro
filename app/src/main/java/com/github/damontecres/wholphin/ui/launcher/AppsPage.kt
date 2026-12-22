@@ -241,10 +241,6 @@ fun AppsPage(
             canMoveLeft = pinnedIndex > 0,
             canMoveRight = isPinned && pinnedIndex < pinnedApps.lastIndex,
             onDismiss = { contextMenuApp = null },
-            onOpen = {
-                contextMenuApp = null
-                viewModel.launchApp(app)
-            },
             onTogglePin = {
                 contextMenuApp = null
                 viewModel.togglePin(app.packageName)

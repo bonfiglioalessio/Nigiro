@@ -1,5 +1,6 @@
 package com.github.damontecres.wholphin.ui.launcher
 
+import android.view.KeyEvent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -14,9 +15,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -26,7 +29,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.Border
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
@@ -39,8 +41,10 @@ import com.github.damontecres.wholphin.launcher.LoadedAppArt
 import com.github.damontecres.wholphin.ui.AioIcons
 import com.github.damontecres.wholphin.ui.cards.cardScale
 import com.github.damontecres.wholphin.ui.cards.noCardGlow
+import com.github.damontecres.wholphin.ui.components.AioItemMenu
 import com.github.damontecres.wholphin.ui.components.DialogItem
-import com.github.damontecres.wholphin.ui.components.DialogPopup
+import com.github.damontecres.wholphin.ui.components.DialogItemDivider
+import com.github.damontecres.wholphin.ui.components.rememberFocusAnchor
 import com.github.damontecres.wholphin.ui.theme.colors.NigiroPalette
 
 private val AppTileShape = RoundedCornerShape(10.dp)
@@ -73,9 +77,12 @@ fun AppTileCard(
     val iconSize = if (height >= 90.dp) 44.dp else 32.dp
     val labelSize = if (height >= 90.dp) 13.sp else 11.sp
 
+    val currentOnClick by rememberUpdatedState(onClick)
+    val currentOnLongClick by rememberUpdatedState(onLongClick)
+
     Card(
-        onClick = onClick,
-        onLongClick = onLongClick,
+        onClick = { currentOnClick() },
+        onLongClick = { currentOnLongClick() },
         shape = CardDefaults.shape(AppTileShape),
         colors = CardDefaults.colors(containerColor = NigiroPalette.SurfaceRaised),
         border =
@@ -85,7 +92,21 @@ fun AppTileCard(
             ),
         scale = cardScale(),
         glow = noCardGlow(),
-        modifier = modifier.size(width = width, height = height),
+        modifier =
+            modifier
+                .size(width = width, height = height)
+                .onPreviewKeyEvent { event ->
+                    val native = event.nativeKeyEvent
+                    if (native.keyCode == KeyEvent.KEYCODE_MENU &&
+                        native.action == KeyEvent.ACTION_DOWN &&
+                        native.repeatCount == 0
+                    ) {
+                        currentOnLongClick()
+                        true
+                    } else {
+                        false
+                    }
+                },
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             val loaded = art
@@ -202,7 +223,6 @@ fun AppContextMenuDialog(
     canMoveLeft: Boolean,
     canMoveRight: Boolean,
     onDismiss: () -> Unit,
-    onOpen: () -> Unit,
     onTogglePin: () -> Unit,
     onMoveLeft: () -> Unit,
     onMoveRight: () -> Unit,
@@ -210,15 +230,9 @@ fun AppContextMenuDialog(
     onAppInfo: () -> Unit,
     onUninstall: () -> Unit,
 ) {
+    val anchor = rememberFocusAnchor()
     val items =
         buildList {
-            add(
-                DialogItem(
-                    text = stringResource(R.string.launcher_open),
-                    icon = AioIcons.Play,
-                    onClick = onOpen,
-                ),
-            )
             add(
                 DialogItem(
                     text =
@@ -247,6 +261,7 @@ fun AppContextMenuDialog(
                     ),
                 )
             }
+            add(DialogItemDivider)
             add(
                 DialogItem(
                     text =
@@ -275,14 +290,12 @@ fun AppContextMenuDialog(
                 )
             }
         }
-    DialogPopup(
-        showDialog = true,
+    AioItemMenu(
         title = app.label,
-        dialogItems = items,
+        entries = items,
+        anchor = anchor,
+        fromLongClick = true,
         onDismissRequest = onDismiss,
         dismissOnClick = true,
-        waitToLoad = false,
-        properties = DialogProperties(),
-        elevation = 5.dp,
     )
 }
