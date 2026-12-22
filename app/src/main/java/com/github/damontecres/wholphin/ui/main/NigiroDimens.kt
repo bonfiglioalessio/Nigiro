@@ -23,14 +23,14 @@ object NigiroDimens {
     // AIOStreams lg row cards (1 css px = 0.75 dp): posters 168x252 px, wide cards 304x171 px
     val PosterHeight = 189.dp
 
-    // Compact above-the-fold home: hero (238) + gap (10) + app row (~93) + gap (10) + continue watching (~185) fits in 540 dp
-    val ContinueCardHeight = 104.dp
+    // Above-the-fold home: taller hero (330) + gap (10) + full continue watching (~197) fits in 540 dp; App sits below
+    val ContinueCardHeight = 116.dp
     val FocusedRowTop = 120.dp
 
-    val AioHeroHeight = 238.dp
+    val AioHeroHeight = 330.dp
     val WideCardHeight = 124.dp
-    val AppTileWidth = 100.dp
-    val AppTileHeight = 56.dp
+    val AppTileWidth = 112.dp
+    val AppTileHeight = 63.dp
     val PlatformTileWidth = 120.dp
     val PlatformTileHeight = 68.dp
     val ButtonHeight = 44.dp

@@ -133,8 +133,8 @@ fun HomeHeroBanner(
     val bottomShade =
         remember(background) {
             Brush.verticalGradient(
-                0.20f to background.copy(alpha = 0f),
-                0.65f to background.copy(alpha = 0.65f),
+                0.30f to background.copy(alpha = 0f),
+                0.68f to background.copy(alpha = 0.65f),
                 1f to background,
             )
         }
@@ -199,16 +199,16 @@ fun HomeHeroBanner(
             )
         }
 
-        // hero-content: compact bottom-left stack so App and Continue Watching fit on the initial 540 dp screen
+        // hero-content: balanced bottom-left stack for 330 dp hero above Continue Watching
         Column(
-            verticalArrangement = Arrangement.spacedBy(px(10), Alignment.Bottom),
+            verticalArrangement = Arrangement.spacedBy(px(14), Alignment.Bottom),
             modifier =
                 Modifier
                     .fillMaxSize()
                     .padding(
                         start = NigiroDimens.ContentStart + NigiroDimens.HeroBleedStart,
                         end = NigiroDimens.ContentEnd + NigiroDimens.HeroBleedEnd,
-                        bottom = 14.dp,
+                        bottom = 22.dp,
                     ),
         ) {
             var logoFailed by remember(slide.logoUrl) { mutableStateOf(false) }
@@ -233,11 +233,11 @@ fun HomeHeroBanner(
                     modifier = Modifier.size(width = HeroLogoMaxWidth, height = HeroLogoMaxHeight),
                 )
             } else {
-                // hero-title: compact 2-line fallback title when no logo image is available
+                // hero-title: 2-line fallback title when no logo image is available
                 Text(
                     text = slide.title,
-                    fontSize = pxSp(24),
-                    lineHeight = pxSp(30),
+                    fontSize = pxSp(28),
+                    lineHeight = pxSp(34),
                     fontWeight = FontWeight.Bold,
                     color = Color.White,
                     maxLines = 2,
@@ -250,8 +250,8 @@ fun HomeHeroBanner(
                 // hero-overview: max-w-2xl text-gray-300, 2 lines
                 Text(
                     text = slide.overview,
-                    fontSize = pxSp(14),
-                    lineHeight = pxSp(19),
+                    fontSize = pxSp(15),
+                    lineHeight = pxSp(21),
                     color = AioTokens.Gray300,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -271,7 +271,7 @@ fun HomeHeroBanner(
                     Icon(
                         imageVector = AioIcons.Play,
                         contentDescription = null,
-                        modifier = Modifier.size(px(18)),
+                        modifier = Modifier.size(px(20)),
                     )
                     Spacer(Modifier.width(px(8)))
                     Text(text = stringResource(R.string.play), fontWeight = FontWeight.SemiBold, fontSize = pxSp(14))
@@ -296,7 +296,7 @@ fun HomeHeroBanner(
                     Icon(
                         imageVector = AioIcons.Info,
                         contentDescription = null,
-                        modifier = Modifier.size(px(18)),
+                        modifier = Modifier.size(px(20)),
                     )
                     Spacer(Modifier.width(px(8)))
                     Text(text = stringResource(R.string.hero_more_info), fontWeight = FontWeight.SemiBold, fontSize = pxSp(14))
@@ -312,7 +312,7 @@ fun HomeHeroBanner(
                 modifier =
                     Modifier
                         .align(Alignment.BottomEnd)
-                        .padding(bottom = 18.dp, end = px(16) + NigiroDimens.HeroBleedEnd),
+                        .padding(bottom = 26.dp, end = px(16) + NigiroDimens.HeroBleedEnd),
             ) {
                 repeat(slides.size) { idx ->
                     val active = idx == safeIndex
@@ -329,8 +329,8 @@ fun HomeHeroBanner(
     }
 }
 
-private val HeroLogoMaxWidth = 280.dp
-private val HeroLogoMaxHeight = 80.dp
+private val HeroLogoMaxWidth = 320.dp
+private val HeroLogoMaxHeight = 104.dp
 
 /**
  * hero-meta: one line, parts separated by a gray-500 "•": year, [age rating], runtime or seasons, ★ score, genres.
@@ -428,7 +428,7 @@ private fun HeroButton(
         scale = ButtonDefaults.scale(focusedScale = 1.06f),
         glow = noButtonGlow(),
         contentPadding = PaddingValues(horizontal = px(16)),
-        modifier = modifier.height(px(36)),
+        modifier = modifier.height(px(40)),
     ) {
         // The button has a fixed height, so the content has to fill it to be centered
         Row(
