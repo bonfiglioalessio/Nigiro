@@ -54,9 +54,6 @@ private val RingGradient =
 private val RingGradientColors = RingGradient.map { it.second.toArgb() }.toIntArray()
 private val RingGradientStops = RingGradient.map { it.first }.toFloatArray()
 
-/** Inner glow: wider and fainter strokes of the same gradient (a blur is too slow on the TV), as width to alpha */
-private val RingGlow = listOf(5f to .12f, 2.5f to .22f)
-
 /** How visible the turning gradient is [seconds] after it started: fades in, stays, fades out */
 internal fun ringGradientAlpha(seconds: Float): Float =
     minOf(seconds / SPIN_FADE_SECONDS, (SPIN_SECONDS - seconds) / SPIN_FADE_SECONDS).coerceIn(0f, 1f)
@@ -82,6 +79,8 @@ internal fun BoxScope.FocusRing(
         delay(SPIN_DELAY_MS)
         val start = withFrameNanos { it }
         while (seconds < SPIN_SECONDS) {
+            // Every other frame (25 fps on the TV): at 50 the render pipeline is always full and half a core is busy
+            withFrameNanos { }
             withFrameNanos { seconds = ((it - start) / 1e9f).coerceAtMost(SPIN_SECONDS) }
         }
     }
@@ -96,7 +95,6 @@ internal fun BoxScope.FocusRing(
                         else -> 0f
                     }
                 val ring = RingStroke(size, radius, width.toPx())
-                val glow = RingGlow.map { (scale, alpha) -> RingStroke(size, radius, width.toPx() * scale) to alpha }
                 val center = Offset(size.width / 2f, size.height / 2f)
                 val matrix = Matrix()
                 val sweep = SweepGradient(center.x, center.y, RingGradientColors, RingGradientStops)
@@ -117,16 +115,6 @@ internal fun BoxScope.FocusRing(
                     if (gradientAlpha > 0f) {
                         matrix.setRotate(ringGradientDegrees(seconds), center.x, center.y)
                         sweep.setLocalMatrix(matrix)
-                        glow.forEach { (glowRing, alpha) ->
-                            drawRoundRect(
-                                brush = brush,
-                                topLeft = glowRing.topLeft,
-                                size = glowRing.size,
-                                cornerRadius = glowRing.cornerRadius,
-                                style = glowRing.stroke,
-                                alpha = alpha * gradientAlpha,
-                            )
-                        }
                         drawRoundRect(
                             brush = brush,
                             topLeft = ring.topLeft,
