@@ -16,55 +16,59 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
 import kotlinx.coroutines.delay
 
-/** The ring is still at first: right after a focus change the row scrolls and the card widens */
-private const val SPIN_DELAY_MS = 350L
-private const val SECONDS_PER_TURN = 3f
+/** Nothing moves before this, so the cards crossed while holding an arrow key stay cheap */
+private const val SPIN_DELAY_MS = 100L
+private const val SECONDS_PER_TURN = 2.2f
 
-/** Then the ring is still again, so a TV left on Home doesn't redraw forever */
+/** Then the ring is still and plain, so a TV left on Home doesn't redraw forever */
 internal const val SPIN_SECONDS = 15f
 private const val SPIN_FADE_SECONDS = .4f
 
-/** The plain ring under the gradient while it turns */
-private const val SPINNING_RING_ALPHA = .25f
+/** The plain ring under the light while it turns */
+private const val SPINNING_RING_ALPHA = .28f
 
-/** Conic gradient of the ring: colour and position in the turn, clockwise */
-private val RingGradient =
-    listOf(
-        0f to Color(0x00F472B6),
-        .05f to Color(0x00F472B6),
-        .10f to Color(0xFFF472B6),
-        .18f to Color(0xFFC084FC),
-        .26f to Color(0xFF818CF8),
-        .34f to Color(0xFF38BDF8),
-        .42f to Color(0xFF2DD4BF),
-        .46f to Color(0xFFFBBF24),
-        .52f to Color(0x00FBBF24),
-        1f to Color(0x00F472B6),
-    )
-private val RingGradientColors = RingGradient.map { it.second.toArgb() }.toIntArray()
-private val RingGradientStops = RingGradient.map { it.first }.toFloatArray()
+/** The light that runs around the ring: white with a long tail behind it, as position in the turn (clockwise) */
+private val LightColors =
+    listOf(0f, 0f, 1f, 0f).map { Color.White.copy(alpha = it).toArgb() }.toIntArray()
+private val LightStops = floatArrayOf(0f, .35f, .97f, 1f)
 
-/** How visible the turning gradient is [seconds] after it started: fades in, stays, fades out */
-internal fun ringGradientAlpha(seconds: Float): Float =
-    minOf(seconds / SPIN_FADE_SECONDS, (SPIN_SECONDS - seconds) / SPIN_FADE_SECONDS).coerceIn(0f, 1f)
+/** The reflection that crosses the card once */
+internal const val SHINE_SECONDS = .7f
+private const val SHINE_ALPHA = .35f
+private const val SHINE_WIDTH = .22f
 
-/** Clockwise rotation of the gradient. It starts from the top, while a sweep gradient starts from the right */
-internal fun ringGradientDegrees(seconds: Float): Float = (seconds / SECONDS_PER_TURN % 1f) * 360f - 90f
+/** Horizontal shift of the slanted reflection per px of height (20 degrees from vertical) */
+private const val SHINE_SLANT = .364f
+
+/** How visible the light is [seconds] after it started: there from the first frame, fades out at the end */
+internal fun ringLightAlpha(seconds: Float): Float = ((SPIN_SECONDS - seconds) / SPIN_FADE_SECONDS).coerceIn(0f, 1f)
+
+/** Clockwise rotation of the light. It starts from the top, while a sweep gradient starts from the right */
+internal fun ringLightDegrees(seconds: Float): Float = (seconds / SECONDS_PER_TURN % 1f) * 360f - 90f
+
+/** Position of the reflection, 0 to 1 slowing down towards the end, or null when it isn't on the card */
+internal fun shineProgress(seconds: Float): Float? {
+    if (seconds <= 0f || seconds >= SHINE_SECONDS) return null
+    val left = 1f - seconds / SHINE_SECONDS
+    return 1f - left * left
+}
 
 /**
- * Border of the focused card: a plain ring, then a coloured gradient that runs around it for [SPIN_SECONDS].
+ * Border of the focused card: a white light runs around it for [SPIN_SECONDS], and a reflection crosses the card once.
  *
- * Only the draw phase of its own layer runs while it turns: the card under it isn't recomposed or recorded again.
+ * Only the draw phase of its own layer runs meanwhile: the card under it isn't recomposed or recorded again.
  * Frame times are used instead of an Animatable because the TV's animator scale is not 1.
  */
 @Composable
@@ -79,8 +83,9 @@ internal fun BoxScope.FocusRing(
         delay(SPIN_DELAY_MS)
         val start = withFrameNanos { it }
         while (seconds < SPIN_SECONDS) {
-            // Every other frame (25 fps on the TV): at 50 the render pipeline is always full and half a core is busy
-            withFrameNanos { }
+            // After the reflection every other frame is enough (25 fps on the TV): drawing all of them keeps the
+            // render pipeline full and half a core busy
+            if (seconds >= SHINE_SECONDS) withFrameNanos { }
             withFrameNanos { seconds = ((it - start) / 1e9f).coerceAtMost(SPIN_SECONDS) }
         }
     }
@@ -97,31 +102,48 @@ internal fun BoxScope.FocusRing(
                 val ring = RingStroke(size, radius, width.toPx())
                 val center = Offset(size.width / 2f, size.height / 2f)
                 val matrix = Matrix()
-                val sweep = SweepGradient(center.x, center.y, RingGradientColors, RingGradientStops)
-                val brush =
+                val sweep = SweepGradient(center.x, center.y, LightColors, LightStops)
+                val light =
                     object : ShaderBrush() {
                         override fun createShader(size: Size) = sweep
                     }
+                val shineWidth = size.width * SHINE_WIDTH
+                val slant = size.height * SHINE_SLANT
+                val clear = Color.White.copy(alpha = 0f)
+                val shine =
+                    Brush.linearGradient(
+                        colors = listOf(clear, Color.White.copy(alpha = SHINE_ALPHA), clear),
+                        start = Offset.Zero,
+                        end = Offset(shineWidth, shineWidth * SHINE_SLANT),
+                    )
+                // Wide enough for the whole slanted band, whose lower end is further left
+                val shineSize = Size(slant + shineWidth * (1f + SHINE_SLANT * SHINE_SLANT), size.height)
                 onDrawBehind {
-                    val gradientAlpha = ringGradientAlpha(seconds)
+                    shineProgress(seconds)?.let { progress ->
+                        val from = -(shineSize.width - slant)
+                        translate(left = from + (size.width + slant - from) * progress) {
+                            drawRect(brush = shine, topLeft = Offset(-slant, 0f), size = shineSize)
+                        }
+                    }
+                    val lightAlpha = ringLightAlpha(seconds)
                     drawRoundRect(
                         color = color,
                         topLeft = ring.topLeft,
                         size = ring.size,
                         cornerRadius = ring.cornerRadius,
                         style = ring.stroke,
-                        alpha = 1f - (1f - SPINNING_RING_ALPHA) * gradientAlpha,
+                        alpha = 1f - (1f - SPINNING_RING_ALPHA) * lightAlpha,
                     )
-                    if (gradientAlpha > 0f) {
-                        matrix.setRotate(ringGradientDegrees(seconds), center.x, center.y)
+                    if (lightAlpha > 0f) {
+                        matrix.setRotate(ringLightDegrees(seconds), center.x, center.y)
                         sweep.setLocalMatrix(matrix)
                         drawRoundRect(
-                            brush = brush,
+                            brush = light,
                             topLeft = ring.topLeft,
                             size = ring.size,
                             cornerRadius = ring.cornerRadius,
                             style = ring.stroke,
-                            alpha = gradientAlpha,
+                            alpha = lightAlpha,
                         )
                     }
                 }

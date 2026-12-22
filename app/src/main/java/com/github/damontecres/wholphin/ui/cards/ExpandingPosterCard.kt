@@ -545,7 +545,7 @@ private fun ExpandedCardOverlay(
                 .testTag("expanded_poster_overlay"),
     ) {
         ExpandedContent(item, onDisk, wideWidth, cardHeight, posterWidth)
-        FocusRing(shape = shape, color = AioTokens.ExpandedCardBorder, width = AioTokens.ExpandedCardBorderWidth)
+        FocusRing(shape = shape, color = AioTokens.ExpandedCardBorder, width = AioTokens.TvRingWidth)
     }
 }
 
