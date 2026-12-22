@@ -37,8 +37,8 @@ import com.github.damontecres.wholphin.services.SetupDestination
 import com.github.damontecres.wholphin.ui.components.AppScreensaver
 import com.github.damontecres.wholphin.ui.launcher.AppsPage
 import com.github.damontecres.wholphin.ui.nav.ApplicationContent
-import com.github.damontecres.wholphin.ui.nav.NigiroBackgroundBrush
 import com.github.damontecres.wholphin.ui.theme.LocalTheme
+import com.github.damontecres.wholphin.ui.theme.colors.NigiroPalette
 import com.github.damontecres.wholphin.ui.setup.SwitchServerContent
 import com.github.damontecres.wholphin.ui.setup.SwitchUserContent
 import com.github.damontecres.wholphin.ui.util.InterfaceCustomization
@@ -67,7 +67,7 @@ fun MainContent(
     Box(
         modifier =
             modifier.then(
-                if (isNigiroTheme) Modifier.background(NigiroBackgroundBrush) else Modifier.background(background),
+                if (isNigiroTheme) Modifier.background(NigiroPalette.Background) else Modifier.background(background),
             ),
     ) {
         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {

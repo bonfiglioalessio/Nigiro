@@ -45,8 +45,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -149,13 +147,8 @@ fun HomeHeroBanner(
                     isHeroFocused = focusState.hasFocus
                 },
     ) {
-        // Backdrop and both shades in one offscreen layer: the TV GPU blends these three full-width fills once per
-        // slide (and during its crossfade), then draws a single cached texture on every other frame
         Box(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen },
+            modifier = Modifier.fillMaxSize(),
         ) {
             if (!slide.backdropUrl.isNullOrBlank()) {
                 val context = LocalContext.current

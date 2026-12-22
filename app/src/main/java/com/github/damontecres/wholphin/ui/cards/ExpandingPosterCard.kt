@@ -160,13 +160,20 @@ fun ExpandingPosterCard(
 
     var slotLeftPx by remember { mutableFloatStateOf(0f) }
     var parentWidthPx by remember { mutableFloatStateOf(0f) }
+    val needsPlacement = !pushNeighbors && overlaySpan == null
     val rootMod =
         modifier
             .zIndex(if (expanded) 1f else 0f)
-            .onPlaced { coordinates ->
-                slotLeftPx = coordinates.positionInParent().x
-                parentWidthPx = coordinates.parentLayoutCoordinates?.size?.width?.toFloat() ?: 0f
-            }
+            .then(
+                if (needsPlacement) {
+                    Modifier.onPlaced { coordinates ->
+                        slotLeftPx = coordinates.positionInParent().x
+                        parentWidthPx = coordinates.parentLayoutCoordinates?.size?.width?.toFloat() ?: 0f
+                    }
+                } else {
+                    Modifier
+                },
+            )
 
     val currentOnClick by rememberUpdatedState(onClick)
     val currentOnLongClick by rememberUpdatedState(onLongClick)
@@ -448,7 +455,7 @@ private fun isFullyWatched(data: BaseItemDto?): Boolean {
 }
 
 
-private const val EXPAND_DELAY_MS = 220L
+private const val EXPAND_DELAY_MS = 380L
 private const val PREFETCH_DELAY_MS = 250L
 private const val EXPANDED_FADE_MS = 180
 private const val EXPANDED_BACKDROP_FILL_WIDTH = 640

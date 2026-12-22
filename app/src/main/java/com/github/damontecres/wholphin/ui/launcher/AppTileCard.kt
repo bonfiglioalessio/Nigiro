@@ -92,7 +92,7 @@ fun AppTileCard(
         colors = CardDefaults.colors(containerColor = NigiroPalette.SurfaceRaised),
         border =
             CardDefaults.border(
-                border = Border(BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)), shape = AppTileShape),
+                border = Border.None,
                 focusedBorder = Border(BorderStroke(3.dp, Color.White), shape = AppTileShape),
             ),
         scale = cardScale(),
@@ -185,7 +185,7 @@ fun AllAppsTileCard(
         colors = CardDefaults.colors(containerColor = NigiroPalette.Card),
         border =
             CardDefaults.border(
-                border = Border(BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)), shape = AppTileShape),
+                border = Border.None,
                 focusedBorder = Border(BorderStroke(3.dp, Color.White), shape = AppTileShape),
             ),
         scale = cardScale(),

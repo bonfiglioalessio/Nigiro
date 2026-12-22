@@ -960,7 +960,7 @@ private fun PlatformsRow(
     val currentOnFocusPlatform by rememberUpdatedState(onFocusPlatform)
     LaunchedEffect(focusedKey, hasFocus) {
         if (hasFocus) {
-            delay(250)
+            delay(450)
             currentOnFocusPlatform(focusedKey)
         }
     }
@@ -1052,12 +1052,8 @@ internal fun PlatformTileCard(
         colors = CardDefaults.colors(containerColor = accent),
         border =
             CardDefaults.border(
-                // Pink outline on the platform the rows below are filtered to
-                border =
-                    Border(
-                        BorderStroke(if (active) 2.dp else 1.dp, if (active) NigiroPalette.Pink else Color.White.copy(alpha = 0.10f)),
-                        shape = shape,
-                    ),
+                // Pink outline on the platform the rows below are filtered to; none when inactive to cut GPU strokes
+                border = if (active) Border(BorderStroke(2.dp, NigiroPalette.Pink), shape = shape) else Border.None,
                 focusedBorder = Border(BorderStroke(3.dp, Color.White), shape = shape),
             ),
         scale = cardScale(),

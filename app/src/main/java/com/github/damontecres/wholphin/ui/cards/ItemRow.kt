@@ -186,5 +186,5 @@ fun ItemRowTitle(
     )
 }
 
-/** About as many cards as fit across the screen */
-private const val NESTED_PREFETCH_CARDS = 8
+/** Prefetch just enough cards for the visible row without bursting composition on slow 32-bit TVs */
+private const val NESTED_PREFETCH_CARDS = 4

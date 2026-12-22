@@ -58,7 +58,7 @@ internal fun aioCardBorder(
     ring: Color = AioTokens.Ring,
     ringWidth: Dp = px(3),
 ) = CardDefaults.border(
-    border = Border(BorderStroke(px(1), AioTokens.BorderFaint), shape = shape),
+    border = Border.None,
     focusedBorder = Border(BorderStroke(ringWidth, ring), shape = shape),
     pressedBorder = Border(BorderStroke(ringWidth, ring), shape = shape),
 )
