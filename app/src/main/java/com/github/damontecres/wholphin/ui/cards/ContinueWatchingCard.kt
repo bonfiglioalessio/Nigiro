@@ -138,7 +138,11 @@ fun ContinueWatchingCard(
                         modifier = Modifier.size(px(48)),
                     )
                 }
-                AioProgressBar(data?.userData?.playedPercentage ?: 0.0)
+                AioProgressBar(
+                    percent = data?.userData?.playedPercentage ?: 0.0,
+                    bottomInset = 13.dp,
+                    sideInset = 13.dp,
+                )
             }
         }
         Row(

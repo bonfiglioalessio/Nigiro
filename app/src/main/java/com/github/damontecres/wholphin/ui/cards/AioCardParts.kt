@@ -257,9 +257,16 @@ private val ProgressScrim =
     )
 private val ProgressTrackColor = Color.White.copy(alpha = 0.28f)
 
-/** Inset pill progress bar drawn in one pass over a soft bottom scrim with zero nested Boxes or clip layers. */
+/**
+ * Inset pill progress bar drawn in one pass over a soft bottom scrim with zero nested Boxes or clip layers.
+ * [bottomInset] and [sideInset] are its distances from the card's edges, where the focus ring is drawn.
+ */
 @Composable
-internal fun BoxScope.AioProgressBar(percent: Double) {
+internal fun BoxScope.AioProgressBar(
+    percent: Double,
+    bottomInset: Dp = 7.dp,
+    sideInset: Dp = 8.dp,
+) {
     if (percent <= 0 || percent >= 100) return
     val fraction = (percent.coerceIn(3.0, 100.0) / 100.0).toFloat()
     Spacer(
@@ -267,10 +274,10 @@ internal fun BoxScope.AioProgressBar(percent: Double) {
             Modifier
                 .align(Alignment.BottomStart)
                 .fillMaxWidth()
-                .height(26.dp)
+                .height(bottomInset + 19.dp)
                 .drawWithCache {
-                    val padX = 8.dp.toPx()
-                    val padBottom = 7.dp.toPx()
+                    val padX = sideInset.toPx()
+                    val padBottom = bottomInset.toPx()
                     val barHeight = 5.dp.toPx()
                     val barTop = size.height - padBottom - barHeight
                     val barWidth = (size.width - padX * 2f).coerceAtLeast(0f)
