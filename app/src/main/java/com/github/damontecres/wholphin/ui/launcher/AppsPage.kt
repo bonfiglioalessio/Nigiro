@@ -50,6 +50,7 @@ import com.github.damontecres.wholphin.launcher.LauncherHelper
 import com.github.damontecres.wholphin.ui.AioIcons
 import com.github.damontecres.wholphin.ui.cards.buttonScale
 import com.github.damontecres.wholphin.ui.cards.noButtonGlow
+import com.github.damontecres.wholphin.ui.components.LauncherClock
 import com.github.damontecres.wholphin.ui.main.NigiroDimens
 import com.github.damontecres.wholphin.ui.theme.AioTokens
 import com.github.damontecres.wholphin.ui.theme.colors.NigiroPalette
@@ -180,6 +181,7 @@ fun AppsPage(
                             onClick = { LauncherHelper.openSystemSettings(context) },
                         )
                     }
+                    LauncherClock(modifier = Modifier.padding(start = 24.dp))
                 }
             }
 

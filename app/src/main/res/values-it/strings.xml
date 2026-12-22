@@ -926,6 +926,7 @@
     <string name="launcher_choose_default">Scegli launcher predefinito</string>
     <string name="launcher_offline_open_apps">Apri app installate</string>
     <string name="launcher_offline_message">Server non raggiungibile: Nigiro si ricollega da solo appena torna</string>
+    <string name="launcher_no_internet">Niente internet</string>
     <string name="launcher_safe_mode_title">Modalità provvisoria Nigiro</string>
     <string name="launcher_safe_mode_body">Nigiro si è chiuso più volte all\'avvio. Puoi aprire le Impostazioni TV, cambiare launcher o riprovare ad avviare Nigiro.</string>
     <string name="launcher_safe_mode_retry">Riprova Nigiro</string>

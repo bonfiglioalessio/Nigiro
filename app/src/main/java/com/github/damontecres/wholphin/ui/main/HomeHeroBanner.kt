@@ -2,7 +2,10 @@
 
 package com.github.damontecres.wholphin.ui.main
 
+import androidx.compose.ui.focus.focusProperties
+import com.github.damontecres.wholphin.launcher.LauncherHelper
 import com.github.damontecres.wholphin.ui.cards.AioRatingBox
+import com.github.damontecres.wholphin.ui.components.LauncherClock
 import com.github.damontecres.wholphin.ui.detail.movie.aioDuration
 import org.jellyfin.sdk.model.api.BaseItemKind
 import com.github.damontecres.wholphin.ui.theme.px
@@ -111,6 +114,7 @@ fun HomeHeroBanner(
     val slide = slides[safeIndex]
 
     var isHeroFocused by remember { mutableStateOf(false) }
+    val settingsFocusRequester = remember { FocusRequester() }
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val isResumed = lifecycleState.isAtLeast(Lifecycle.State.STARTED)
     val currentIsPaused by rememberUpdatedState(isPaused)
@@ -211,6 +215,39 @@ fun HomeHeroBanner(
             )
         }
 
+        // Part of the hero, so it scrolls away with it instead of covering the rows
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.Top,
+            modifier =
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 20.dp, end = NigiroDimens.ContentEnd + NigiroDimens.HeroBleedEnd),
+        ) {
+            val context = LocalContext.current
+            HeroButton(
+                primary = false,
+                onClick = { LauncherHelper.openSystemSettings(context) },
+                contentPadding = PaddingValues(0.dp),
+                modifier =
+                    Modifier
+                        .width(px(40))
+                        .focusRequester(settingsFocusRequester)
+                        // Far from the other buttons: without these, focus would skip them for the rows below
+                        .focusProperties {
+                            down = watchFocusRequester
+                            left = watchFocusRequester
+                        },
+            ) {
+                Icon(
+                    imageVector = AioIcons.Cog,
+                    contentDescription = stringResource(R.string.launcher_tv_settings),
+                    modifier = Modifier.size(px(20)),
+                )
+            }
+            LauncherClock()
+        }
+
         // hero-content: balanced bottom-left stack for 330 dp hero above Continue Watching
         Column(
             verticalArrangement = Arrangement.spacedBy(px(14), Alignment.Bottom),
@@ -278,7 +315,10 @@ fun HomeHeroBanner(
                 HeroButton(
                     primary = true,
                     onClick = { onPlay(slide.item) },
-                    modifier = Modifier.focusRequester(watchFocusRequester),
+                    modifier =
+                        Modifier
+                            .focusRequester(watchFocusRequester)
+                            .focusProperties { up = settingsFocusRequester },
                 ) {
                     Icon(
                         imageVector = AioIcons.Play,
@@ -292,7 +332,7 @@ fun HomeHeroBanner(
                     primary = false,
                     onClick = { onDetails(slide.item) },
                     modifier =
-                        Modifier.onPreviewKeyEvent { event ->
+                        Modifier.focusProperties { up = settingsFocusRequester }.onPreviewKeyEvent { event ->
                             // Right on the last button shows the next slide
                             if (slides.size > 1 &&
                                 event.type == KeyEventType.KeyDown &&
@@ -412,6 +452,7 @@ private fun HeroButton(
     primary: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(horizontal = px(16)),
     content: @Composable RowScope.() -> Unit,
 ) {
     val pill = RoundedCornerShape(50)
@@ -435,7 +476,7 @@ private fun HeroButton(
             ),
         scale = buttonScale(focusedScale = 1.06f),
         glow = noButtonGlow(),
-        contentPadding = PaddingValues(horizontal = px(16)),
+        contentPadding = contentPadding,
         modifier = modifier.height(px(40)),
     ) {
         // The button has a fixed height, so the content has to fill it to be centered

@@ -657,7 +657,9 @@ fun NavDrawer(
                             animatedOffset?.value ?: targetOffset
                         }.padding(start = closedDrawerWidth + 12.dp, end = 16.dp),
             )
-            if (preferences.appPreferences.interfacePreferences.showClock) {
+            // Home and Apps have their own clock, with the date
+            val hasLauncherClock = destination is Destination.Home || destination is Destination.Apps
+            if (preferences.appPreferences.interfacePreferences.showClock && !hasLauncherClock) {
                 TimeDisplay()
             }
         }
