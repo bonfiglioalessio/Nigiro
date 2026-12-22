@@ -81,6 +81,7 @@ import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.data.model.JellyfinServer
 import com.github.damontecres.wholphin.data.model.JellyfinUser
+import com.github.damontecres.wholphin.launcher.LauncherHelper
 import com.github.damontecres.wholphin.preferences.AppThemeColors
 import com.github.damontecres.wholphin.preferences.UserPreferences
 import com.github.damontecres.wholphin.services.BackdropService
@@ -200,6 +201,8 @@ class NavDrawerViewModel
                             HOME_INDEX
                         } else if (key is Destination.Search) {
                             SEARCH_INDEX
+                        } else if (key is Destination.Apps) {
+                            APPS_INDEX
                         } else {
                             val idx = asDestinations.indexOf(key)
                             if (idx >= 0) {
@@ -289,6 +292,7 @@ data class ServerNavDrawerItem(
 
 private const val HOME_INDEX = -1
 private const val SEARCH_INDEX = -2
+private const val APPS_INDEX = -3
 
 /**
  * Display the left side navigation drawer with [DestinationContent] on the right
@@ -320,6 +324,11 @@ fun NavDrawer(
     BackHandler(enabled = (drawerState.currentValue == DrawerValue.Closed && destination is Destination.Home)) {
         drawerState.setValue(DrawerValue.Open)
         focusRequester.requestFocus()
+    }
+    // When Nigiro is the default launcher, pressing Back again on the open drawer closes it instead of restarting Home
+    val isDefaultLauncher = remember(context) { LauncherHelper.isDefaultLauncher(context) }
+    BackHandler(enabled = (isDefaultLauncher && drawerState.currentValue == DrawerValue.Open && destination is Destination.Home)) {
+        drawerState.setValue(DrawerValue.Closed)
     }
     val serviceState by viewModel.serviceState.collectAsState()
     val state by viewModel.state.collectAsState()
@@ -412,7 +421,26 @@ fun NavDrawer(
                         horizontalAlignment = Alignment.Start,
                         // The footer pins Settings to the bottom; without it, it would pin the last library instead
                         verticalArrangement =
-                            if (preferences.appPreferences.interfacePreferences.showTvSettings) {
+                            item {
+                            val interactionSource = remember { MutableInteractionSource() }
+                            IconNavItem(
+                                text = stringResource(R.string.launcher_apps),
+                                icon = AioIcons.Grid,
+                                selected = selectedIndex == APPS_INDEX,
+                                drawerOpen = isOpen,
+                                interactionSource = interactionSource,
+                                onClick = {
+                                    viewModel.setIndex(APPS_INDEX)
+                                    viewModel.navigationManager.navigateToFromDrawer(Destination.Apps)
+                                },
+                                modifier =
+                                    Modifier.ifElse(
+                                        selectedIndex == APPS_INDEX,
+                                        Modifier.focusRequester(focusRequester),
+                                    ),
+                            )
+                        }
+                        if (preferences.appPreferences.interfacePreferences.showTvSettings) {
                                 Arrangement.spacedByWithFooter(spacedBy)
                             } else {
                                 Arrangement.spacedBy(spacedBy)
@@ -563,6 +591,25 @@ fun NavDrawer(
                                             ),
                                 )
                             }
+                        }
+                        item {
+                            val interactionSource = remember { MutableInteractionSource() }
+                            IconNavItem(
+                                text = stringResource(R.string.launcher_apps),
+                                icon = AioIcons.Grid,
+                                selected = selectedIndex == APPS_INDEX,
+                                drawerOpen = isOpen,
+                                interactionSource = interactionSource,
+                                onClick = {
+                                    viewModel.setIndex(APPS_INDEX)
+                                    viewModel.navigationManager.navigateToFromDrawer(Destination.Apps)
+                                },
+                                modifier =
+                                    Modifier.ifElse(
+                                        selectedIndex == APPS_INDEX,
+                                        Modifier.focusRequester(focusRequester),
+                                    ),
+                            )
                         }
                         if (preferences.appPreferences.interfacePreferences.showTvSettings) {
                             item {

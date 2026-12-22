@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -39,6 +40,7 @@ import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.data.model.JellyfinServer
 import com.github.damontecres.wholphin.data.model.JellyfinUser
+import com.github.damontecres.wholphin.launcher.LauncherHelper
 import com.github.damontecres.wholphin.services.SetupDestination
 import com.github.damontecres.wholphin.ui.components.BasicDialog
 import com.github.damontecres.wholphin.ui.components.CircularProgress
@@ -118,81 +120,100 @@ fun SwitchUserContent(
     }
     var switchUserWithPin by remember { mutableStateOf<JellyfinUser?>(null) }
 
-    when (val st = state.loading) {
-        is LoadingState.Error -> {
-            ErrorMessage(st, modifier)
-        }
+    Box(modifier = modifier.fillMaxSize()) {
+        when (val st = state.loading) {
+            is LoadingState.Error -> {
+                ErrorMessage(st, Modifier.fillMaxSize())
+            }
 
-        LoadingState.Loading,
-        LoadingState.Pending,
-        -> {
-            LoadingPage(modifier)
-        }
+            LoadingState.Loading,
+            LoadingState.Pending,
+            -> {
+                LoadingPage(Modifier.fillMaxSize())
+            }
 
-        LoadingState.Success -> {
-            Box(
-                modifier = modifier.dimAndBlur(showAddUser || switchUserWithPin != null),
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(24.dp),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .align(Alignment.Center)
-                            .padding(16.dp),
+            LoadingState.Success -> {
+                Box(
+                    modifier = Modifier.fillMaxSize().dimAndBlur(showAddUser || switchUserWithPin != null),
                 ) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(24.dp),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .align(Alignment.Center)
+                                .padding(16.dp),
                     ) {
-                        Text(
-                            text = stringResource(R.string.select_user),
-                            style = MaterialTheme.typography.displaySmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = server.name ?: server.url,
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                    UserList(
-                        users = state.users,
-                        currentUser = currentUser,
-                        onSwitchUser = { user ->
-                            if (user.accessToken == null || user.requireLogin) {
-                                showAddUserDialog(user)
-                            } else if (user.hasPin) {
-                                switchUserWithPin = user
-                            } else {
-                                trySwitchUser(user)
-                            }
-                        },
-                        onAddUser = {
-                            showAddUserDialog(null)
-                        },
-                        onRemoveUser = { user ->
-                            viewModel.removeUser(user)
-                        },
-                        onSwitchServer = {
-                            viewModel.setupNavigationManager.navigateTo(
-                                SetupDestination.ServerList,
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.select_user),
+                                style = MaterialTheme.typography.displaySmall,
+                                color = MaterialTheme.colorScheme.onSurface,
                             )
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                val resources = LocalResources.current
-                val message =
-                    remember(resources, state.serverVersionSupported) {
-                        resources.serverSupportedMessage(
-                            state.serverVersionSupported,
-                            state.serverVersion,
+                            Text(
+                                text = server.name ?: server.url,
+                                style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                        UserList(
+                            users = state.users,
+                            currentUser = currentUser,
+                            onSwitchUser = { user ->
+                                if (user.accessToken == null || user.requireLogin) {
+                                    showAddUserDialog(user)
+                                } else if (user.hasPin) {
+                                    switchUserWithPin = user
+                                } else {
+                                    trySwitchUser(user)
+                                }
+                            },
+                            onAddUser = {
+                                showAddUserDialog(null)
+                            },
+                            onRemoveUser = { user ->
+                                viewModel.removeUser(user)
+                            },
+                            onSwitchServer = {
+                                viewModel.setupNavigationManager.navigateTo(
+                                    SetupDestination.ServerList,
+                                )
+                            },
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
-                SwitchErrorMessage(message)
+                    val resources = LocalResources.current
+                    val message =
+                        remember(resources, state.serverVersionSupported) {
+                            resources.serverSupportedMessage(
+                                state.serverVersionSupported,
+                                state.serverVersion,
+                            )
+                        }
+                    SwitchErrorMessage(message)
+                }
             }
+        }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier =
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 16.dp),
+        ) {
+            TextButton(
+                stringRes = R.string.launcher_offline_open_apps,
+                onClick = { viewModel.setupNavigationManager.push(SetupDestination.OfflineApps) },
+            )
+            TextButton(
+                stringRes = R.string.launcher_tv_settings,
+                onClick = { LauncherHelper.openSystemSettings(context) },
+            )
         }
     }
 

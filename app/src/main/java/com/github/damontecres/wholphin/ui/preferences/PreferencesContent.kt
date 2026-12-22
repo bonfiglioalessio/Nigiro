@@ -48,6 +48,7 @@ import androidx.tv.material3.surfaceColorAtElevation
 import coil3.SingletonImageLoader
 import coil3.imageLoader
 import com.github.damontecres.wholphin.R
+import com.github.damontecres.wholphin.launcher.LauncherHelper
 import com.github.damontecres.wholphin.preferences.AppPreference
 import com.github.damontecres.wholphin.preferences.AppPreferences
 import com.github.damontecres.wholphin.preferences.AppSwitchPreference
@@ -434,6 +435,52 @@ fun PreferencesContent(
                                         summary = pref.summary(context, null),
                                         onLongClick = {},
                                         interactionSource = interactionSource,
+                                    )
+                                }
+
+                                AppPreference.LauncherModeEnabled -> {
+                                    var enabled by remember {
+                                        mutableStateOf(LauncherHelper.isLauncherAliasEnabled(context))
+                                    }
+                                    val isDefault =
+                                        remember(enabled) {
+                                            enabled && LauncherHelper.isDefaultLauncher(context)
+                                        }
+                                    val summaryRes =
+                                        when {
+                                            !enabled -> R.string.launcher_mode_summary_disabled
+                                            isDefault -> R.string.launcher_mode_summary_default
+                                            else -> R.string.launcher_mode_summary_available
+                                        }
+                                    SwitchPreference(
+                                        title = stringResource(pref.title),
+                                        value = enabled,
+                                        summary = stringResource(summaryRes),
+                                        onClick = {
+                                            val newValue = !enabled
+                                            LauncherHelper.setLauncherAliasEnabled(context, newValue)
+                                            enabled = newValue
+                                        },
+                                        interactionSource = interactionSource,
+                                        modifier = focusModifier,
+                                    )
+                                }
+
+                                AppPreference.LauncherChooseDefault -> {
+                                    ClickPreference(
+                                        title = stringResource(pref.title),
+                                        onClick = { LauncherHelper.openHomeSettings(context) },
+                                        interactionSource = interactionSource,
+                                        modifier = focusModifier,
+                                    )
+                                }
+
+                                AppPreference.LauncherOpenTvSettings -> {
+                                    ClickPreference(
+                                        title = stringResource(pref.title),
+                                        onClick = { LauncherHelper.openSystemSettings(context) },
+                                        interactionSource = interactionSource,
+                                        modifier = focusModifier,
                                     )
                                 }
 

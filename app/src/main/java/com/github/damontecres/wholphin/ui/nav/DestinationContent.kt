@@ -34,6 +34,7 @@ import com.github.damontecres.wholphin.ui.detail.movie.MovieDetails
 import com.github.damontecres.wholphin.ui.detail.series.SeriesDetails
 import com.github.damontecres.wholphin.ui.discover.DiscoverPage
 import com.github.damontecres.wholphin.ui.discover.DiscoverRequestGrid
+import com.github.damontecres.wholphin.ui.launcher.AppsPage
 import com.github.damontecres.wholphin.ui.main.HomePage
 import com.github.damontecres.wholphin.ui.main.settings.HomeSettingsPage
 import com.github.damontecres.wholphin.ui.playback.PlayExternalPage
@@ -323,6 +324,11 @@ fun DestinationContent(
         Destination.Explore -> {
             LaunchedEffect(Unit) { onClearBackdrop.invoke() }
             ExplorePage(modifier = modifier)
+        }
+
+        Destination.Apps -> {
+            LaunchedEffect(Unit) { onClearBackdrop.invoke() }
+            AppsPage(modifier = modifier)
         }
 
         Destination.Discover -> {

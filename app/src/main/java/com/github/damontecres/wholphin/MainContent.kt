@@ -35,6 +35,7 @@ import com.github.damontecres.wholphin.services.NavigationManager
 import com.github.damontecres.wholphin.services.ScreensaverService
 import com.github.damontecres.wholphin.services.SetupDestination
 import com.github.damontecres.wholphin.ui.components.AppScreensaver
+import com.github.damontecres.wholphin.ui.launcher.AppsPage
 import com.github.damontecres.wholphin.ui.nav.ApplicationContent
 import com.github.damontecres.wholphin.ui.nav.NigiroBackgroundBrush
 import com.github.damontecres.wholphin.ui.theme.LocalTheme
@@ -105,6 +106,14 @@ fun MainContent(
                                     SwitchUserContent(
                                         server = key.server,
                                         Modifier.fillMaxSize(),
+                                    )
+                                }
+
+                                SetupDestination.OfflineApps -> {
+                                    AppsPage(
+                                        standaloneOffline = true,
+                                        onBackOffline = { backStack.removeLastOrNull() },
+                                        modifier = Modifier.fillMaxSize(),
                                     )
                                 }
 

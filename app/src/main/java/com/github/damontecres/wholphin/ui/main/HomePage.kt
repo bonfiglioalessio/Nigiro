@@ -84,6 +84,11 @@ import coil3.request.ImageRequest
 import coil3.request.bitmapConfig
 import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.data.model.BaseItem
+import com.github.damontecres.wholphin.launcher.InstalledApp
+import com.github.damontecres.wholphin.launcher.LauncherHelper
+import com.github.damontecres.wholphin.ui.launcher.AppContextMenuDialog
+import com.github.damontecres.wholphin.ui.launcher.AppsViewModel
+import com.github.damontecres.wholphin.ui.launcher.HomeAppsRow
 import com.github.damontecres.wholphin.data.model.HomeRowConfig
 import com.github.damontecres.wholphin.data.model.HomeRowViewOptions
 import com.github.damontecres.wholphin.data.model.QuickDetailsData
@@ -152,24 +157,48 @@ fun HomePage(
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
     playlistViewModel: AddPlaylistViewModel = hiltViewModel(),
+    appsViewModel: AppsViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
     LifecycleStartEffect(Unit) {
         viewModel.init()
+        appsViewModel.refresh()
         onStopOrDispose { }
     }
     val state by viewModel.state.collectAsState()
+    val pinnedApps by appsViewModel.pinnedApps.collectAsState()
+    val hiddenPackages by appsViewModel.hiddenPackages.collectAsState()
+    var contextMenuApp by remember { mutableStateOf<InstalledApp?>(null) }
     val loading = state.loadingState
     val refreshing = state.refreshState
     val homeRows = state.homeRows
 
     when (val loadingStatus = loading) {
         is LoadingState.Error -> {
-            Column(modifier = modifier) {
-                TextButton(
-                    stringRes = R.string.retry,
-                    onClick = viewModel::retry,
-                    modifier = Modifier.padding(start = 16.dp, top = 16.dp),
+            val offlineAppsFocusRequester = remember { FocusRequester() }
+            Column(
+                verticalArrangement = Arrangement.spacedBy(NigiroDimens.SectionGap),
+                modifier = modifier.padding(top = 16.dp),
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.padding(start = NigiroDimens.ContentStart),
+                ) {
+                    TextButton(
+                        stringRes = R.string.retry,
+                        onClick = viewModel::retry,
+                    )
+                    TextButton(
+                        stringRes = R.string.launcher_tv_settings,
+                        onClick = { LauncherHelper.openSystemSettings(context) },
+                    )
+                }
+                HomeAppsRow(
+                    apps = pinnedApps,
+                    onLaunchApp = appsViewModel::launchApp,
+                    onLongClickApp = { contextMenuApp = it },
+                    onOpenAllApps = appsViewModel::openAllApps,
+                    rowFocusRequester = offlineAppsFocusRequester,
                 )
                 ErrorMessage(loadingStatus)
             }
@@ -359,6 +388,10 @@ fun HomePage(
                 onUpdateBackdrop = onUpdateBackdrop,
                 loadingState = refreshing,
                 onClickViewMore = onClickViewMore,
+                pinnedApps = pinnedApps,
+                onLaunchApp = appsViewModel::launchApp,
+                onLongClickApp = { contextMenuApp = it },
+                onOpenAllApps = appsViewModel::openAllApps,
                 modifier = modifier,
             )
 
@@ -417,6 +450,48 @@ fun HomePage(
             }
         }
     }
+
+    contextMenuApp?.let { app ->
+        val pinnedIndex = pinnedApps.indexOfFirst { it.packageName == app.packageName }
+        val isPinned = pinnedIndex >= 0
+        val isHidden = app.packageName in hiddenPackages
+        AppContextMenuDialog(
+            app = app,
+            isPinned = isPinned,
+            isHidden = isHidden,
+            canMoveLeft = pinnedIndex > 0,
+            canMoveRight = isPinned && pinnedIndex < pinnedApps.lastIndex,
+            onDismiss = { contextMenuApp = null },
+            onOpen = {
+                contextMenuApp = null
+                appsViewModel.launchApp(app)
+            },
+            onTogglePin = {
+                contextMenuApp = null
+                appsViewModel.togglePin(app.packageName)
+            },
+            onMoveLeft = {
+                contextMenuApp = null
+                appsViewModel.movePinLeft(app.packageName)
+            },
+            onMoveRight = {
+                contextMenuApp = null
+                appsViewModel.movePinRight(app.packageName)
+            },
+            onToggleHidden = {
+                contextMenuApp = null
+                appsViewModel.toggleHidden(app.packageName)
+            },
+            onAppInfo = {
+                contextMenuApp = null
+                LauncherHelper.openAppInfo(context, app.packageName)
+            },
+            onUninstall = {
+                contextMenuApp = null
+                LauncherHelper.requestUninstall(context, app.packageName)
+            },
+        )
+    }
 }
 
 val HomeRowLoadingState?.isContinueWatchingNextUp: Boolean
@@ -451,6 +526,10 @@ fun StremioHomeContent(
     onUpdateBackdrop: (BaseItem) -> Unit,
     loadingState: LoadingState?,
     onClickViewMore: (RowColumn, HomeRowLoadingState.Success) -> Unit,
+    pinnedApps: List<InstalledApp> = emptyList(),
+    onLaunchApp: (InstalledApp) -> Unit = {},
+    onLongClickApp: (InstalledApp) -> Unit = {},
+    onOpenAllApps: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val rowFocusRequesters = remember { mutableListOf<FocusRequester>() }
@@ -462,6 +541,7 @@ fun StremioHomeContent(
     }
     val heroFocusRequester = remember { FocusRequester() }
     val filterFocusRequester = remember { FocusRequester() }
+    val appsRowFocusRequester = remember { FocusRequester() }
     // Saveable: when coming back to Home (eg from details or playback) restore focus instead of jumping to the hero
     var firstFocused by rememberSaveable { mutableStateOf(false) }
     var focusRestored by remember { mutableStateOf(false) }
@@ -647,6 +727,21 @@ fun StremioHomeContent(
                                         .padding(start = NigiroDimens.HeroBleedStart, end = NigiroDimens.HeroBleedEnd),
                             )
                         }
+                    }
+                }
+
+                item(key = "launcher_apps_row", contentType = "launcher_apps") {
+                    CompositionLocalProvider(
+                        LocalBringIntoViewSpec provides defaultBringIntoViewSpec,
+                    ) {
+                        HomeAppsRow(
+                            apps = pinnedApps,
+                            onLaunchApp = onLaunchApp,
+                            onLongClickApp = onLongClickApp,
+                            onOpenAllApps = onOpenAllApps,
+                            rowFocusRequester = appsRowFocusRequester,
+                            modifier = Modifier.padding(start = NigiroDimens.HeroBleedStart, end = NigiroDimens.HeroBleedEnd),
+                        )
                     }
                 }
 

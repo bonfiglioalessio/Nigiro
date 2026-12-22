@@ -31,6 +31,9 @@ import androidx.navigation3.runtime.NavBackStack
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import com.github.damontecres.wholphin.data.ServerRepository
+import com.github.damontecres.wholphin.launcher.LauncherHelper
+import com.github.damontecres.wholphin.launcher.LauncherSafeMode
+import com.github.damontecres.wholphin.launcher.LauncherSafeModeActivity
 import com.github.damontecres.wholphin.preferences.AppPreferences
 import com.github.damontecres.wholphin.preferences.PlayerBackend
 import com.github.damontecres.wholphin.services.AppUpgradeHandler
@@ -161,9 +164,18 @@ class MainActivity : AppCompatActivity() {
     @OptIn(ExperimentalTvMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (LauncherSafeMode.recordStartAndCheckLoop(this)) {
+            startActivity(Intent(this, LauncherSafeModeActivity::class.java))
+            finish()
+            return
+        }
         instance = this
         Timber.i("MainActivity.onCreate: savedInstanceState is null=${savedInstanceState == null}")
         lifecycle.addObserver(playbackLifecycleObserver)
+        lifecycleScope.launch {
+            delay(8_000)
+            LauncherSafeMode.markStartupHealthy(this@MainActivity)
+        }
 
         val backStackStr = savedInstanceState?.getString(KEY_BACK_STACK)
         val restoredBackStack =
@@ -327,7 +339,9 @@ class MainActivity : AppCompatActivity() {
         super.onStop()
         Timber.d("onStop")
         screensaverService.stop(true)
-        tvProviderSchedulerService.launchOneTimeRefresh()
+        if (!LauncherHelper.isDefaultLauncher(this)) {
+            tvProviderSchedulerService.launchOneTimeRefresh()
+        }
     }
 
     override fun onPause() {
@@ -389,6 +403,16 @@ class MainActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         Timber.v("onNewIntent")
         setIntent(intent)
+        if (setupNavigationManager.backStack.lastOrNull() is SetupDestination.AppContent) {
+            if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
+                navigationManager.goToHome()
+                return
+            }
+            if (intent.action == Intent.ACTION_ALL_APPS) {
+                navigationManager.navigateToFromDrawer(Destination.Apps)
+                return
+            }
+        }
         viewModel.appStart(intent)
     }
 

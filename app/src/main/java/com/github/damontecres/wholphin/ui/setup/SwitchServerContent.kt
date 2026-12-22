@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -43,6 +45,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -59,6 +62,8 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.data.model.JellyfinServer
+import com.github.damontecres.wholphin.launcher.LauncherHelper
+import com.github.damontecres.wholphin.services.SetupDestination
 import com.github.damontecres.wholphin.ui.components.BasicDialog
 import com.github.damontecres.wholphin.ui.components.CircularProgress
 import com.github.damontecres.wholphin.ui.components.DialogItem
@@ -81,19 +86,39 @@ fun SwitchServerContent(
     modifier: Modifier = Modifier,
     viewModel: SwitchServerViewModel = hiltViewModel(),
 ) {
+    val context = LocalContext.current
     val state by viewModel.state.collectAsState()
     LaunchedEffect(Unit) {
         viewModel.init()
     }
 
-    when (val st = state.loading) {
-        is LoadingState.Error -> ErrorMessage(st, modifier)
+    Box(modifier = modifier.fillMaxSize()) {
+        when (val st = state.loading) {
+            is LoadingState.Error -> ErrorMessage(st, Modifier.fillMaxSize())
 
-        LoadingState.Loading,
-        LoadingState.Pending,
-        -> LoadingPage(modifier)
+            LoadingState.Loading,
+            LoadingState.Pending,
+            -> LoadingPage(Modifier.fillMaxSize())
 
-        LoadingState.Success -> SwitchServerContentInternal(state, viewModel, modifier)
+            LoadingState.Success -> SwitchServerContentInternal(state, viewModel, Modifier.fillMaxSize())
+        }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier =
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 16.dp),
+        ) {
+            TextButton(
+                stringRes = R.string.launcher_offline_open_apps,
+                onClick = { viewModel.navigationManager.push(SetupDestination.OfflineApps) },
+            )
+            TextButton(
+                stringRes = R.string.launcher_tv_settings,
+                onClick = { LauncherHelper.openSystemSettings(context) },
+            )
+        }
     }
 }
 

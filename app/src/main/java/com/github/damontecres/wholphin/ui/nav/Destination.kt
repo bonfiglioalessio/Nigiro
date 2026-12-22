@@ -146,6 +146,10 @@ sealed class Destination(
     @Serializable
     data object Explore : Destination(false)
 
+    /** Installed Android TV / sideloaded apps launcher grid */
+    @Serializable
+    data object Apps : Destination(false)
+
     @Serializable
     data class DiscoveredItem(
         val item: DiscoverItem,

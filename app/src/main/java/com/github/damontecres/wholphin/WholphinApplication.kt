@@ -9,6 +9,7 @@ import androidx.compose.runtime.ExperimentalComposeRuntimeApi
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import coil3.imageLoader
+import com.github.damontecres.wholphin.launcher.AppArtCache
 import com.github.damontecres.wholphin.services.BackdropService
 import com.github.damontecres.wholphin.services.backdropServiceCreated
 import com.github.damontecres.wholphin.ui.coilImageLoaderCreated
@@ -129,6 +130,7 @@ class WholphinApplication :
         val memoryCache = if (coilImageLoaderCreated) imageLoader.memoryCache else null
         if (level >= TRIM_MEMORY_RUNNING_LOW) {
             memoryCache?.clear()
+            AppArtCache.clear()
             if (backdropServiceCreated && ::backdropService.isInitialized) backdropService.get().clearColorCache()
         } else if (level >= TRIM_MEMORY_RUNNING_MODERATE) {
             memoryCache?.let { it.trimToSize(it.maxSize / 2) }
@@ -139,6 +141,7 @@ class WholphinApplication :
     override fun onLowMemory() {
         super.onLowMemory()
         if (coilImageLoaderCreated) imageLoader.memoryCache?.clear()
+        AppArtCache.clear()
         if (backdropServiceCreated && ::backdropService.isInitialized) backdropService.get().clearColorCache()
     }
 

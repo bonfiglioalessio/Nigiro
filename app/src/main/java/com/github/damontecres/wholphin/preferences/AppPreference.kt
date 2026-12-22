@@ -795,6 +795,27 @@ sealed interface AppPreference<Pref, T> {
                 setter = { prefs, _ -> prefs },
             )
 
+        val LauncherModeEnabled =
+            AppClickablePreference<AppPreferences>(
+                title = R.string.launcher_mode_enabled,
+                getter = { },
+                setter = { prefs, _ -> prefs },
+            )
+
+        val LauncherChooseDefault =
+            AppClickablePreference<AppPreferences>(
+                title = R.string.launcher_choose_default,
+                getter = { },
+                setter = { prefs, _ -> prefs },
+            )
+
+        val LauncherOpenTvSettings =
+            AppClickablePreference<AppPreferences>(
+                title = R.string.launcher_tv_settings,
+                getter = { },
+                setter = { prefs, _ -> prefs },
+            )
+
         val SendCrashReports =
             AppSwitchPreference<AppPreferences>(
                 title = R.string.send_crash_reports,
@@ -1209,6 +1230,15 @@ val basicPreferences =
                     AppPreference.UserPinnedNavDrawerItems,
                     AppPreference.UserInterfaceLanguage,
                     AppPreference.UserProfileSettings,
+                ),
+        ),
+        PreferenceGroup(
+            title = R.string.launcher_settings_group,
+            preferences =
+                listOf(
+                    AppPreference.LauncherModeEnabled,
+                    AppPreference.LauncherChooseDefault,
+                    AppPreference.LauncherOpenTvSettings,
                 ),
         ),
         PreferenceGroup(

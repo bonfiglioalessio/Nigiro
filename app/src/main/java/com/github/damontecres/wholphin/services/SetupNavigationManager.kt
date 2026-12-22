@@ -26,6 +26,19 @@ class SetupNavigationManager
          */
         fun navigateTo(destination: SetupDestination) {
             backStack[0] = destination
+            while (backStack.size > 1) {
+                backStack.removeLastOrNull()
+            }
+            log()
+        }
+
+        /**
+         * Push a temporary destination (eg offline Apps) above the current setup screen.
+         */
+        fun push(destination: SetupDestination) {
+            if (backStack.lastOrNull() != destination) {
+                backStack.add(destination)
+            }
             log()
         }
 
@@ -53,4 +66,7 @@ sealed interface SetupDestination : NavKey {
     data class AppContent(
         val current: CurrentUser,
     ) : SetupDestination
+
+    @Serializable
+    data object OfflineApps : SetupDestination
 }
