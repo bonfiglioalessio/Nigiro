@@ -592,6 +592,18 @@ fun NavDrawer(
                                     ),
                             )
                         }
+                        item {
+                            val interactionSource = remember { MutableInteractionSource() }
+                            IconNavItem(
+                                text = stringResource(R.string.launcher_tv_settings),
+                                icon = AioIcons.Cog,
+                                selected = false,
+                                drawerOpen = isOpen,
+                                interactionSource = interactionSource,
+                                onClick = { LauncherHelper.openSystemSettings(context) },
+                                modifier = Modifier,
+                            )
+                        }
                         if (preferences.appPreferences.interfacePreferences.showTvSettings) {
                             item {
                                 val interactionSource = remember { MutableInteractionSource() }
