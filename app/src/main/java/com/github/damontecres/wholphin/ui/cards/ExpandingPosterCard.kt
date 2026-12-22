@@ -9,6 +9,7 @@ import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.ui.AioIcons
 import com.github.damontecres.wholphin.ui.main.italianGenre
 import com.github.damontecres.wholphin.ui.detail.movie.aioDuration
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
@@ -23,8 +24,6 @@ import com.github.damontecres.wholphin.ui.theme.px
 import com.github.damontecres.wholphin.ui.theme.pxSp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -56,14 +55,14 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.zIndex
-import androidx.tv.material3.Border
-import androidx.tv.material3.Card
-import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -125,15 +124,17 @@ fun ExpandingPosterCard(
     // Plain posters only: the soft white ring and a slight scale of the Favourites grid, instead of the beige ring
     softFocus: Boolean = false,
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val focused by interactionSource.collectIsFocusedAsState()
+    var focused by remember { mutableStateOf(false) }
     var expanded by remember(item?.id) { mutableStateOf(false) }
-    LaunchedEffect(focused, expandable, item?.id) {
-        if (focused && expandable && item != null) {
-            delay(EXPAND_DELAY_MS)
-            expanded = true
-        } else {
-            expanded = false
+    if (focused && expandable && item != null) {
+        LaunchedEffect(item.id) {
+            try {
+                delay(EXPAND_DELAY_MS)
+                expanded = true
+                awaitCancellation()
+            } finally {
+                expanded = false
+            }
         }
     }
     val inline = expanded && pushNeighbors
@@ -177,6 +178,9 @@ fun ExpandingPosterCard(
 
     val currentOnClick by rememberUpdatedState(onClick)
     val currentOnLongClick by rememberUpdatedState(onLongClick)
+    val handleClick = remember { { currentOnClick() } }
+    val handleLongClick = remember { { currentOnLongClick() } }
+    val handleFocusChanged = remember { { nowFocused: Boolean -> focused = nowFocused } }
     val rankGlyph = rank?.let { rememberTop10RankGlyph(it, cardHeight) }
 
     if (rankGlyph != null) {
@@ -199,9 +203,9 @@ fun ExpandingPosterCard(
                 showFavorite = showFavorite,
                 focused = focused,
                 expanded = expanded,
-                interactionSource = interactionSource,
-                onClick = { currentOnClick() },
-                onLongClick = { currentOnLongClick() },
+                onFocusChanged = handleFocusChanged,
+                onClick = handleClick,
+                onLongClick = handleLongClick,
                 offsetXProvider = if (inline) NoOverlayOffset else if (spanOffsetPx != null) {
                     { spanOffsetPx }
                 } else {
@@ -232,9 +236,9 @@ fun ExpandingPosterCard(
             showFavorite = showFavorite,
             focused = focused,
             expanded = expanded,
-            interactionSource = interactionSource,
-            onClick = { currentOnClick() },
-            onLongClick = { currentOnLongClick() },
+            onFocusChanged = handleFocusChanged,
+            onClick = handleClick,
+            onLongClick = handleLongClick,
             offsetXProvider = if (inline) NoOverlayOffset else if (spanOffsetPx != null) {
                 { spanOffsetPx }
             } else {
@@ -264,7 +268,7 @@ private fun PosterCardColumn(
     showFavorite: Boolean,
     focused: Boolean,
     expanded: Boolean,
-    interactionSource: MutableInteractionSource,
+    onFocusChanged: (Boolean) -> Unit,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     offsetXProvider: () -> Int,
@@ -281,20 +285,16 @@ private fun PosterCardColumn(
         val shape = PosterCardShape
         // Inline: the slot itself is wide, so the focus bounds cover the whole card and the row scrolls to show it
         Box(modifier = Modifier.size(if (inline) wideWidth else posterWidth, cardHeight)) {
-            Card(
+            FlatTvCard(
                 onClick = onClick,
                 onLongClick = onLongClick,
-                interactionSource = interactionSource,
-                shape = CardDefaults.shape(shape),
-                border =
-                    when {
-                        expanded -> noCardBorder()
-                        softFocus -> aioCardBorder(shape, AioTokens.ExpandedCardBorder, AioTokens.ExpandedCardBorderWidth)
-                        else -> aioCardBorder(shape)
-                    },
-                scale = cardScale(focusedScale = if (softFocus) 1.04f else 1f),
-                glow = noCardGlow(),
-                colors = CardDefaults.colors(containerColor = if (expanded) Color.Transparent else AioTokens.Gray900),
+                shape = shape,
+                containerColor = if (expanded) Color.Transparent else AioTokens.Gray900,
+                showFocusedBorder = !expanded,
+                focusedBorderColor = if (softFocus) AioTokens.ExpandedCardBorder else AioTokens.Ring,
+                focusedBorderWidth = if (softFocus) AioTokens.ExpandedCardBorderWidth else px(3),
+                focusedScale = if (softFocus) 1.04f else 1f,
+                onFocusChanged = onFocusChanged,
                 modifier = Modifier.fillMaxSize(),
             ) {
                 // Kept under the expanded card too, so the poster is still there when focus leaves (no reload flash)
@@ -392,6 +392,33 @@ private fun PosterInfoLine(
 ) {
     val year = data?.productionYear
     val score = data?.communityRating?.takeIf { it > 0f && !expanded }
+    val infoText =
+        remember(year, score) {
+            if (year == null && score == null) {
+                null
+            } else {
+                buildAnnotatedString {
+                    if (year != null) {
+                        withStyle(SpanStyle(color = AioTokens.Muted)) {
+                            append(year.toString())
+                        }
+                    }
+                    if (score != null) {
+                        if (year != null) {
+                            withStyle(SpanStyle(color = AioTokens.Muted)) {
+                                append(" · ")
+                            }
+                        }
+                        withStyle(SpanStyle(color = ScoreYellow)) {
+                            append("★ ")
+                        }
+                        withStyle(SpanStyle(color = AioTokens.Foreground)) {
+                            append(String.format(Locale.ROOT, "%.1f", score))
+                        }
+                    }
+                }
+            }
+        }
     // Always drawn, also empty: every card keeps the same height
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -401,33 +428,17 @@ private fun PosterInfoLine(
                 .height(px(18))
                 .padding(horizontal = px(2)),
     ) {
-        // Takes the room the marks leave and is clipped there, so it never runs into them
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(px(6)),
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.weight(1f).clipToBounds(),
-        ) {
-            var parts = 0
-
-            @Composable
-            fun Dot() {
-                if (parts++ > 0) Text(text = "·", fontSize = pxSp(12), color = AioTokens.Muted)
-            }
-            year?.let {
-                Dot()
-                Text(text = it.toString(), fontSize = pxSp(12), color = AioTokens.Muted, maxLines = 1, softWrap = false)
-            }
-            score?.let {
-                Dot()
-                Text(text = "★", fontSize = pxSp(12), color = ScoreYellow)
-                Text(
-                    text = remember(it) { String.format(Locale.ROOT, "%.1f", it) },
-                    fontSize = pxSp(12),
-                    color = AioTokens.Foreground,
-                    maxLines = 1,
-                    softWrap = false,
-                )
-            }
+        if (infoText != null) {
+            Text(
+                text = infoText,
+                fontSize = pxSp(12),
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Clip,
+                modifier = Modifier.weight(1f),
+            )
+        } else {
+            Spacer(Modifier.weight(1f))
         }
         if (favorite || watched) {
             AioStatusIcons(
@@ -509,14 +520,6 @@ data class OverlaySpan(
     val width: Dp,
     val offset: Dp,
 )
-
-@Composable
-private fun noCardBorder() =
-    CardDefaults.border(
-        border = Border.None,
-        focusedBorder = Border.None,
-        pressedBorder = Border.None,
-    )
 
 @Composable
 private fun ExpandedCardOverlay(

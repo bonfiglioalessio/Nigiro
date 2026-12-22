@@ -12,8 +12,10 @@ import com.github.damontecres.wholphin.ui.AioIcons
 import com.github.damontecres.wholphin.ui.theme.pxSp
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,8 +27,19 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.graphicsLayer
+import com.github.damontecres.wholphin.ui.util.LocalInterfaceCustomization
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import com.github.damontecres.wholphin.R
@@ -62,6 +75,69 @@ internal fun aioCardBorder(
     focusedBorder = Border(BorderStroke(ringWidth, ring), shape = shape),
     pressedBorder = Border(BorderStroke(ringWidth, ring), shape = shape),
 )
+
+/**
+ * Lightweight TV card replacing androidx.tv.material3.Card on hot Home rows to avoid per-card Surface,
+ * tvSurfaceScale graphicsLayer/animateFloatAsState, tvSurfaceGlow, and MutableInteractionSource coroutines.
+ */
+@Composable
+internal fun FlatTvCard(
+    onClick: () -> Unit,
+    shape: Shape,
+    containerColor: Color,
+    modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
+    focusedBorderColor: Color = AioTokens.Ring,
+    focusedBorderWidth: Dp = px(3),
+    unfocusedBorderColor: Color = Color.Unspecified,
+    unfocusedBorderWidth: Dp = 0.dp,
+    showFocusedBorder: Boolean = true,
+    focusedScale: Float = 1f,
+    onFocusChanged: ((Boolean) -> Unit)? = null,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val currentOnFocusChanged by rememberUpdatedState(onFocusChanged)
+    val enableAnimations = LocalInterfaceCustomization.current.enableAnimations
+    val scaleMod =
+        if (enableAnimations && focusedScale != 1f && focused) {
+            Modifier.graphicsLayer {
+                scaleX = focusedScale
+                scaleY = focusedScale
+            }
+        } else {
+            Modifier
+        }
+    val borderMod =
+        when {
+            focused && showFocusedBorder && focusedBorderColor != Color.Unspecified && focusedBorderWidth > 0.dp ->
+                Modifier.border(focusedBorderWidth, focusedBorderColor, shape)
+            !focused && unfocusedBorderColor != Color.Unspecified && unfocusedBorderWidth > 0.dp ->
+                Modifier.border(unfocusedBorderWidth, unfocusedBorderColor, shape)
+            else -> Modifier
+        }
+    Box(
+        modifier =
+            modifier
+                .then(scaleMod)
+                .onFocusChanged { state ->
+                    val nowFocused = state.isFocused
+                    if (focused != nowFocused) {
+                        focused = nowFocused
+                        currentOnFocusChanged?.invoke(nowFocused)
+                    }
+                }.clip(shape)
+                .background(containerColor)
+                .combinedClickable(
+                    interactionSource = null,
+                    indication = null,
+                    enabled = true,
+                    onClick = onClick,
+                    onLongClick = onLongClick,
+                ).then(borderMod),
+        content = content,
+    )
+}
 
 /**
  * ♥ favourite and ✓ watched as flat icons, only those that apply, in the texts under a card or an episode. The
@@ -116,40 +192,44 @@ private val ProgressScrim =
         0f to Color.Transparent,
         1f to Color.Black.copy(alpha = 0.78f),
     )
-private val ProgressShape = RoundedCornerShape(50)
+private val ProgressTrackColor = Color.White.copy(alpha = 0.28f)
 
-/** Inset pill progress bar over a soft bottom scrim so it reads clearly and stays clear of card corners and focus ring. */
+/** Inset pill progress bar drawn in one pass over a soft bottom scrim with zero nested Boxes or clip layers. */
 @Composable
 internal fun BoxScope.AioProgressBar(percent: Double) {
     if (percent <= 0 || percent >= 100) return
-    Box(
+    val fraction = (percent.coerceIn(3.0, 100.0) / 100.0).toFloat()
+    Spacer(
         modifier =
             Modifier
                 .align(Alignment.BottomStart)
                 .fillMaxWidth()
                 .height(26.dp)
-                .background(ProgressScrim),
-    ) {
-        Box(
-            modifier =
-                Modifier
-                    .align(Alignment.BottomStart)
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 7.dp)
-                    .height(5.dp)
-                    .clip(ProgressShape)
-                    .background(Color.White.copy(alpha = 0.28f)),
-        ) {
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxHeight()
-                        .fillMaxWidth((percent.coerceIn(3.0, 100.0) / 100.0).toFloat())
-                        .clip(ProgressShape)
-                        .background(Color.White),
-            )
-        }
-    }
+                .drawWithCache {
+                    val padX = 8.dp.toPx()
+                    val padBottom = 7.dp.toPx()
+                    val barHeight = 5.dp.toPx()
+                    val barTop = size.height - padBottom - barHeight
+                    val barWidth = (size.width - padX * 2f).coerceAtLeast(0f)
+                    val radius = CornerRadius(barHeight / 2f, barHeight / 2f)
+                    val fillWidth = barWidth * fraction
+                    onDrawBehind {
+                        drawRect(brush = ProgressScrim)
+                        drawRoundRect(
+                            color = ProgressTrackColor,
+                            topLeft = Offset(padX, barTop),
+                            size = Size(barWidth, barHeight),
+                            cornerRadius = radius,
+                        )
+                        drawRoundRect(
+                            color = Color.White,
+                            topLeft = Offset(padX, barTop),
+                            size = Size(fillWidth, barHeight),
+                            cornerRadius = radius,
+                        )
+                    }
+                },
+    )
 }
 
 /** poster-card-shade / wide-card-play: a black veil shown while focused */
@@ -173,8 +253,8 @@ internal fun BoxScope.AioFocusShade(
 private val UpcomingDay = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ITALIAN)
 private val UpcomingScrim =
     Brush.verticalGradient(
-        0f to Color.Black.copy(alpha = .2f),
-        .45f to Color.Black.copy(alpha = .6f),
+        0f to Color.Black.copy(alpha = .38f),
+        .45f to Color.Black.copy(alpha = .66f),
         1f to Color.Black.copy(alpha = .92f),
     )
 

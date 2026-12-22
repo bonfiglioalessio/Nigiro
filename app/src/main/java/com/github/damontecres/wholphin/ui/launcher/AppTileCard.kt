@@ -1,7 +1,6 @@
 package com.github.damontecres.wholphin.ui.launcher
 
 import android.view.KeyEvent
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -15,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,9 +29,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Border
-import androidx.tv.material3.Card
-import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.R
@@ -39,8 +36,7 @@ import com.github.damontecres.wholphin.launcher.AppArtCache
 import com.github.damontecres.wholphin.launcher.InstalledApp
 import com.github.damontecres.wholphin.launcher.LoadedAppArt
 import com.github.damontecres.wholphin.ui.AioIcons
-import com.github.damontecres.wholphin.ui.cards.cardScale
-import com.github.damontecres.wholphin.ui.cards.noCardGlow
+import com.github.damontecres.wholphin.ui.cards.FlatTvCard
 import com.github.damontecres.wholphin.ui.components.AioItemMenu
 import com.github.damontecres.wholphin.ui.components.DialogItem
 import com.github.damontecres.wholphin.ui.components.DialogItemDivider
@@ -84,19 +80,17 @@ fun AppTileCard(
 
     val currentOnClick by rememberUpdatedState(onClick)
     val currentOnLongClick by rememberUpdatedState(onLongClick)
+    val handleClick = remember { { currentOnClick() } }
+    val handleLongClick = remember { { currentOnLongClick() } }
 
-    Card(
-        onClick = { currentOnClick() },
-        onLongClick = { currentOnLongClick() },
-        shape = CardDefaults.shape(AppTileShape),
-        colors = CardDefaults.colors(containerColor = NigiroPalette.SurfaceRaised),
-        border =
-            CardDefaults.border(
-                border = Border.None,
-                focusedBorder = Border(BorderStroke(3.dp, Color.White), shape = AppTileShape),
-            ),
-        scale = cardScale(),
-        glow = noCardGlow(),
+    FlatTvCard(
+        onClick = handleClick,
+        onLongClick = handleLongClick,
+        shape = AppTileShape,
+        containerColor = NigiroPalette.SurfaceRaised,
+        focusedBorderColor = Color.White,
+        focusedBorderWidth = 3.dp,
+        focusedScale = 1.05f,
         modifier =
             modifier
                 .size(width = width, height = height)
@@ -179,17 +173,13 @@ fun AllAppsTileCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Card(
+    FlatTvCard(
         onClick = onClick,
-        shape = CardDefaults.shape(AppTileShape),
-        colors = CardDefaults.colors(containerColor = NigiroPalette.Card),
-        border =
-            CardDefaults.border(
-                border = Border.None,
-                focusedBorder = Border(BorderStroke(3.dp, Color.White), shape = AppTileShape),
-            ),
-        scale = cardScale(),
-        glow = noCardGlow(),
+        shape = AppTileShape,
+        containerColor = NigiroPalette.Card,
+        focusedBorderColor = Color.White,
+        focusedBorderWidth = 3.dp,
+        focusedScale = 1.05f,
         modifier = modifier.size(width = width, height = height),
     ) {
         Column(

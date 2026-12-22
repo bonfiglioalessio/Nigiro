@@ -194,8 +194,8 @@ internal fun ResilientCardImage(
     var pendingRetry by remember(candidates) { mutableStateOf(false) }
     var exhausted by remember(candidates) { mutableStateOf(false) }
 
-    LaunchedEffect(pendingRetry, candidates) {
-        if (pendingRetry) {
+    if (pendingRetry) {
+        LaunchedEffect(retryAttempt, candidates) {
             val delayMs = RETRY_DELAYS_MS[retryAttempt.coerceIn(0, RETRY_DELAYS_MS.lastIndex)]
             delay(delayMs)
             retryAttempt += 1

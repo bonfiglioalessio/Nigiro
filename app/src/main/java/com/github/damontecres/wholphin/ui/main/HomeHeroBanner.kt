@@ -9,7 +9,6 @@ import com.github.damontecres.wholphin.ui.theme.px
 import com.github.damontecres.wholphin.ui.AioIcons
 import com.github.damontecres.wholphin.ui.theme.pxSp
 import android.graphics.Bitmap
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,14 +35,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
@@ -79,10 +83,12 @@ import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.data.model.BaseItem
 import com.github.damontecres.wholphin.data.model.RemoteHeroConfig
 import com.github.damontecres.wholphin.ui.CrossFadeFactory
+import com.github.damontecres.wholphin.ui.cards.buttonScale
 import com.github.damontecres.wholphin.ui.cards.noButtonGlow
 import com.github.damontecres.wholphin.ui.theme.AioTokens
 import com.github.damontecres.wholphin.ui.util.LocalInterfaceCustomization
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
@@ -94,7 +100,7 @@ fun HomeHeroBanner(
     onDetails: (BaseItem) -> Unit,
     onToggleFavorite: (BaseItem, Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    pauseAutoAdvance: Boolean = false,
+    isScrollInProgress: () -> Boolean = { false },
 ) {
     if (slides.isEmpty()) return
 
@@ -106,37 +112,23 @@ fun HomeHeroBanner(
     var isHeroFocused by remember { mutableStateOf(false) }
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val isResumed = lifecycleState.isAtLeast(Lifecycle.State.STARTED)
+    val currentIsScrollInProgress by rememberUpdatedState(isScrollInProgress)
 
-    LaunchedEffect(slides.size, config.enabled, config.intervalMs, isHeroFocused, isResumed, pauseAutoAdvance) {
-        if (config.enabled && slides.size > 1 && !isHeroFocused && isResumed && !pauseAutoAdvance) {
+    LaunchedEffect(slides.size, config.enabled, config.intervalMs, isHeroFocused, isResumed) {
+        if (config.enabled && slides.size > 1 && !isHeroFocused && isResumed) {
             val interval = config.intervalMs.coerceAtLeast(3_000L)
-            while (true) {
-                delay(interval)
-                currentIndex = (currentIndex + 1) % slides.size
+            snapshotFlow { currentIsScrollInProgress() }.collectLatest { scrolling ->
+                if (!scrolling) {
+                    while (true) {
+                        delay(interval)
+                        currentIndex = (currentIndex + 1) % slides.size
+                    }
+                }
             }
         }
     }
 
     val background = MaterialTheme.colorScheme.background
-    // AIOStreams hero-shade (packages/web/src/components/hero.tsx):
-    // side: from-background via-background/70 at 35% to-transparent;
-    // bottom: on the lower 2/3, from-background via-background/60 to-transparent
-    val sideShade =
-        remember(background) {
-            Brush.horizontalGradient(
-                0f to background,
-                0.35f to background.copy(alpha = 0.7f),
-                1f to background.copy(alpha = 0f),
-            )
-        }
-    val bottomShade =
-        remember(background) {
-            Brush.verticalGradient(
-                0.30f to background.copy(alpha = 0f),
-                0.68f to background.copy(alpha = 0.65f),
-                1f to background,
-            )
-        }
 
     Box(
         modifier =
@@ -159,9 +151,10 @@ fun HomeHeroBanner(
                         ImageRequest
                             .Builder(context)
                             .data(slide.backdropUrl)
-                            // 720p full colour keeps gradients clean on the 330 dp hero while cutting texture size 2.25x
+                            // 720p RGB_565 cuts texture bandwidth/RAM in half on the 330 dp opaque hero
                             .size(1280, 720)
-                            // ~8 MB per slide: ten slides would push every Home poster out of Coil's memory cache.
+                            .bitmapConfig(Bitmap.Config.RGB_565)
+                            // ~4 MB per slide: ten slides would push every Home poster out of Coil's memory cache.
                             // The slide on screen stays in the hero's layer, the others come back from the disk cache
                             .memoryCachePolicy(CachePolicy.DISABLED)
                             .useExistingImageAsPlaceholder(true)
@@ -181,15 +174,39 @@ fun HomeHeroBanner(
                     modifier = Modifier.fillMaxSize(),
                 )
             }
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(sideShade),
-            )
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(bottomShade),
+            // Single node drawing side + bottom gradient; bottom shade skips the top 30% transparent band
+            Spacer(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .drawWithCache {
+                            val sideShade =
+                                Brush.horizontalGradient(
+                                    0f to background,
+                                    0.35f to background.copy(alpha = 0.7f),
+                                    1f to background.copy(alpha = 0f),
+                                    startX = 0f,
+                                    endX = size.width,
+                                )
+                            val bottomTop = size.height * 0.30f
+                            val bottomHeight = size.height - bottomTop
+                            val bottomShade =
+                                Brush.verticalGradient(
+                                    0f to background.copy(alpha = 0f),
+                                    0.54f to background.copy(alpha = 0.65f),
+                                    1f to background,
+                                    startY = bottomTop,
+                                    endY = size.height,
+                                )
+                            onDrawBehind {
+                                drawRect(brush = sideShade)
+                                drawRect(
+                                    brush = bottomShade,
+                                    topLeft = Offset(0f, bottomTop),
+                                    size = Size(size.width, bottomHeight),
+                                )
+                            }
+                        },
             )
         }
 
@@ -412,14 +429,10 @@ private fun HeroButton(
             ),
         border =
             ButtonDefaults.border(
-                border =
-                    Border(
-                        BorderStroke(px(1), Color.Transparent),
-                        shape = pill,
-                    ),
-                focusedBorder = Border(BorderStroke(px(1), Color.Transparent), shape = pill),
+                border = Border.None,
+                focusedBorder = Border.None,
             ),
-        scale = ButtonDefaults.scale(focusedScale = 1.06f),
+        scale = buttonScale(focusedScale = 1.06f),
         glow = noButtonGlow(),
         contentPadding = PaddingValues(horizontal = px(16)),
         modifier = modifier.height(px(40)),

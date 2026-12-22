@@ -42,9 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.border
 import androidx.compose.foundation.background
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -52,9 +50,7 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.derivedStateOf
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.layout.ContentScale
@@ -71,11 +67,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
-import androidx.tv.material3.Border
 import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
-import androidx.tv.material3.Card
-import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
@@ -97,6 +90,7 @@ import com.github.damontecres.wholphin.ui.AspectRatios
 import com.github.damontecres.wholphin.ui.Cards
 import com.github.damontecres.wholphin.ui.cards.ContinueWatchingCard
 import com.github.damontecres.wholphin.ui.cards.ExpandingPosterCard
+import com.github.damontecres.wholphin.ui.cards.FlatTvCard
 import com.github.damontecres.wholphin.ui.cards.BannerCard
 import com.github.damontecres.wholphin.ui.cards.BannerCardWithTitle
 import com.github.damontecres.wholphin.ui.cards.GenreCard
@@ -105,9 +99,7 @@ import com.github.damontecres.wholphin.ui.cards.ItemRowTitle
 import com.github.damontecres.wholphin.ui.cards.StudioCard
 import com.github.damontecres.wholphin.ui.cards.ViewMoreCard
 import com.github.damontecres.wholphin.ui.cards.buttonScale
-import com.github.damontecres.wholphin.ui.cards.cardScale
 import com.github.damontecres.wholphin.ui.cards.noButtonGlow
-import com.github.damontecres.wholphin.ui.cards.noCardGlow
 import com.github.damontecres.wholphin.ui.components.BasicDialog
 import com.github.damontecres.wholphin.ui.components.CircularProgress
 import com.github.damontecres.wholphin.ui.components.ContextMenu
@@ -169,6 +161,7 @@ fun HomePage(
     val pinnedApps by appsViewModel.pinnedApps.collectAsState()
     val hiddenPackages by appsViewModel.hiddenPackages.collectAsState()
     var contextMenuApp by remember { mutableStateOf<InstalledApp?>(null) }
+    val onLongClickApp = remember { { app: InstalledApp -> contextMenuApp = app } }
     val loading = state.loadingState
     val refreshing = state.refreshState
     val homeRows = state.homeRows
@@ -196,7 +189,7 @@ fun HomePage(
                 HomeAppsRow(
                     apps = pinnedApps,
                     onLaunchApp = appsViewModel::launchApp,
-                    onLongClickApp = { contextMenuApp = it },
+                    onLongClickApp = onLongClickApp,
                     onOpenAllApps = appsViewModel::openAllApps,
                     rowFocusRequester = offlineAppsFocusRequester,
                 )
@@ -390,7 +383,7 @@ fun HomePage(
                 onClickViewMore = onClickViewMore,
                 pinnedApps = pinnedApps,
                 onLaunchApp = appsViewModel::launchApp,
-                onLongClickApp = { contextMenuApp = it },
+                onLongClickApp = onLongClickApp,
                 onOpenAllApps = appsViewModel::openAllApps,
                 modifier = modifier,
             )
@@ -549,6 +542,7 @@ fun StremioHomeContent(
     val listState = rememberLazyListState()
     val currentOnFocusPosition by rememberUpdatedState(onFocusPosition)
     val currentOnClickPlay by rememberUpdatedState(onClickPlay)
+    val isScrollInProgressProvider = remember(listState) { { listState.isScrollInProgress } }
 
     LaunchedEffect(heroSlides.size, homeRows.size) {
         if (firstFocused && !focusRestored && (heroSlides.isNotEmpty() || homeRows.isNotEmpty())) {
@@ -698,7 +692,7 @@ fun StremioHomeContent(
                                 onPlay = onHeroPlay,
                                 onDetails = onHeroWatchNow,
                                 onToggleFavorite = onHeroToggleFavorite,
-                                pauseAutoAdvance = listState.isScrollInProgress,
+                                isScrollInProgress = isScrollInProgressProvider,
                                 modifier = Modifier.onFocusChanged { isHeroFocused = it.hasFocus },
                             )
                         }
@@ -841,21 +835,11 @@ fun StremioHomeContent(
                 }
             }
         }
-        // Below a scrolled-away hero the row above the focused one is cut at the screen top and runs under the clock:
-        // fade it into the background so the cut edge and the clock read cleanly
-        val showTopFade by remember {
-            derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 }
-        }
-        if (showTopFade && !isHeroFocused && !isContinueRowFocused) {
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .bleedHorizontally(NigiroDimens.HeroBleedStart, NigiroDimens.HeroBleedEnd)
-                        .height(TopFadeHeight)
-                        .background(TopFadeBrush),
-            )
-        }
+        // Isolated composable so reading scroll/focus state never recomposes StremioHomeContent or LazyColumn
+        TopFadeOverlay(
+            listState = listState,
+            isPinnedTop = { isHeroFocused || isContinueRowFocused },
+        )
         when (loadingState) {
             LoadingState.Pending,
             LoadingState.Loading,
@@ -883,6 +867,27 @@ private val TopFadeBrush =
         .4f to NigiroPalette.Background.copy(alpha = .75f),
         1f to Color.Transparent,
     )
+private val BaseItemKey: (BaseItem) -> Any = { it.id.toString() }
+
+@Composable
+private fun TopFadeOverlay(
+    listState: LazyListState,
+    isPinnedTop: () -> Boolean,
+) {
+    val showTopFade by remember(listState) {
+        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 }
+    }
+    if (showTopFade && !isPinnedTop()) {
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .bleedHorizontally(NigiroDimens.HeroBleedStart, NigiroDimens.HeroBleedEnd)
+                    .height(TopFadeHeight)
+                    .background(TopFadeBrush),
+        )
+    }
+}
 
 @Composable
 internal fun HomeMediaFilterBar(
@@ -958,8 +963,8 @@ private fun PlatformsRow(
     var focusedKey by remember { mutableStateOf<String?>(activePlatform) }
     var hasFocus by remember { mutableStateOf(false) }
     val currentOnFocusPlatform by rememberUpdatedState(onFocusPlatform)
-    LaunchedEffect(focusedKey, hasFocus) {
-        if (hasFocus) {
+    if (hasFocus) {
+        LaunchedEffect(focusedKey) {
             delay(450)
             currentOnFocusPlatform(focusedKey)
         }
@@ -1046,18 +1051,16 @@ internal fun PlatformTileCard(
             }
         }
     val showCoverImage = coverRequest != null && !imageFailed
-    Card(
+    FlatTvCard(
         onClick = onClick,
-        shape = CardDefaults.shape(shape),
-        colors = CardDefaults.colors(containerColor = accent),
-        border =
-            CardDefaults.border(
-                // Pink outline on the platform the rows below are filtered to; none when inactive to cut GPU strokes
-                border = if (active) Border(BorderStroke(2.dp, NigiroPalette.Pink), shape = shape) else Border.None,
-                focusedBorder = Border(BorderStroke(3.dp, Color.White), shape = shape),
-            ),
-        scale = cardScale(),
-        glow = noCardGlow(),
+        shape = shape,
+        containerColor = accent,
+        // Pink outline on the platform the rows below are filtered to; none when inactive to cut GPU strokes
+        unfocusedBorderColor = if (active) NigiroPalette.Pink else Color.Unspecified,
+        unfocusedBorderWidth = if (active) 2.dp else 0.dp,
+        focusedBorderColor = Color.White,
+        focusedBorderWidth = 3.dp,
+        focusedScale = 1.05f,
         modifier = modifier.size(width = width, height = height),
     ) {
         if (showCoverImage) {
@@ -1236,9 +1239,11 @@ private fun HomeRowItemContent(
                                 }
                             }
                         val cardMod =
-                            cardModifier
-                                .onFocusChanged { onFocus(it.isFocused) }
-                                .onKeyEvent { onKey(it) }
+                            remember(cardModifier, onFocus, onKey) {
+                                cardModifier
+                                    .onFocusChanged { onFocus(it.isFocused) }
+                                    .onKeyEvent { onKey(it) }
+                            }
                         when {
                             isContinueRow -> {
                                 ContinueWatchingCard(
@@ -1251,6 +1256,10 @@ private fun HomeRowItemContent(
                             }
 
                             aioCards && (item?.type == BaseItemKind.MOVIE || item?.type == BaseItemKind.SERIES) -> {
+                                val prefetchNeighbors =
+                                    remember(r.items, index) {
+                                        { listOf(r.items.getOrNull(index + 1), r.items.getOrNull(index - 1)) }
+                                    }
                                 ExpandingPosterCard(
                                     item = item,
                                     onClick = onClick,
@@ -1258,7 +1267,7 @@ private fun HomeRowItemContent(
                                     cardHeight = NigiroDimens.PosterHeight,
                                     onDisk = item.isOnDisk(),
                                     rank = if (r.ranked && index < TOP_10_LIMIT) index + 1 else null,
-                                    prefetchNeighbors = { listOf(r.items.getOrNull(index + 1), r.items.getOrNull(index - 1)) },
+                                    prefetchNeighbors = prefetchNeighbors,
                                     modifier = cardMod,
                                 )
                             }
@@ -1276,7 +1285,7 @@ private fun HomeRowItemContent(
                         }
                     },
                     showViewMore = showViewMore && r.showViewMore,
-                    itemKey = { it.id.toString() },
+                    itemKey = BaseItemKey,
                     contentStartPadding = NigiroDimens.ContentStart,
                     titleStartPadding = NigiroDimens.ContentStart,
                     titleStyle = NigiroDimens.RowTitle,
@@ -1361,6 +1370,7 @@ fun HomePageContent(
     val currentPosition by rememberUpdatedState(position)
     val currentOnFocusPosition by rememberUpdatedState(onFocusPosition)
     val currentOnClickPlay by rememberUpdatedState(onClickPlay)
+    val isScrollInProgressProvider = remember(listState) { { listState.isScrollInProgress } }
 
     if (takeFocus) {
         LaunchedEffect(homeRows) {
@@ -1708,22 +1718,16 @@ private fun AllPlatformsTile(
     active: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(10.dp)
-    Card(
+    val shape = PlatformTileShape
+    FlatTvCard(
         onClick = {},
-        shape = CardDefaults.shape(shape),
-        colors = CardDefaults.colors(containerColor = NigiroPalette.SurfaceRaised),
-        border =
-            CardDefaults.border(
-                border =
-                    Border(
-                        BorderStroke(if (active) 2.dp else 1.dp, if (active) NigiroPalette.Pink else Color.White.copy(alpha = 0.10f)),
-                        shape = shape,
-                    ),
-                focusedBorder = Border(BorderStroke(3.dp, Color.White), shape = shape),
-            ),
-        scale = cardScale(),
-        glow = noCardGlow(),
+        shape = shape,
+        containerColor = NigiroPalette.SurfaceRaised,
+        unfocusedBorderColor = if (active) NigiroPalette.Pink else Color.Unspecified,
+        unfocusedBorderWidth = if (active) 2.dp else 0.dp,
+        focusedBorderColor = Color.White,
+        focusedBorderWidth = 3.dp,
+        focusedScale = 1.05f,
         modifier = modifier.size(width = NigiroDimens.PlatformTileWidth, height = NigiroDimens.PlatformTileHeight),
     ) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {

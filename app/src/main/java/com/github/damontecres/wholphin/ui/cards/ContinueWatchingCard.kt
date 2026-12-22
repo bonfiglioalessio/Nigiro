@@ -3,8 +3,6 @@ package com.github.damontecres.wholphin.ui.cards
 import com.github.damontecres.wholphin.ui.theme.px
 import com.github.damontecres.wholphin.ui.AioIcons
 import com.github.damontecres.wholphin.ui.theme.pxSp
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
@@ -24,8 +22,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.github.damontecres.wholphin.ui.detail.series.isUnreleased
@@ -33,8 +33,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Card
-import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.data.model.BaseItem
@@ -101,24 +99,23 @@ fun ContinueWatchingCard(
 
     val currentOnClick by rememberUpdatedState(onClick)
     val currentOnLongClick by rememberUpdatedState(onLongClick)
-    val interactionSource = remember { MutableInteractionSource() }
+    val handleClick = remember { { currentOnClick() } }
+    val handleLongClick = remember { { currentOnLongClick() } }
+    var focused by remember { mutableStateOf(false) }
+    val handleFocusChanged = remember { { nowFocused: Boolean -> focused = nowFocused } }
     Column(
         verticalArrangement = Arrangement.spacedBy(px(4)),
         modifier = modifier.width(width),
     ) {
         // wide-card-image: rounded-xl bg-gray-900 ring-1 ring-white/5
         val shape = ContinueWatchingCardShape
-        val focused by interactionSource.collectIsFocusedAsState()
-        Card(
+        FlatTvCard(
             // Unreleased: the caller opens the show's details instead of playing
-            onClick = { currentOnClick() },
-            onLongClick = { currentOnLongClick() },
-            interactionSource = interactionSource,
-            shape = CardDefaults.shape(shape),
-            border = aioCardBorder(shape),
-            scale = cardScale(focusedScale = 1f),
-            glow = noCardGlow(),
-            colors = CardDefaults.colors(containerColor = AioTokens.Gray900),
+            onClick = handleClick,
+            onLongClick = handleLongClick,
+            shape = shape,
+            containerColor = AioTokens.Gray900,
+            onFocusChanged = handleFocusChanged,
             modifier = Modifier.size(width, cardHeight),
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
@@ -126,7 +123,7 @@ fun ContinueWatchingCard(
                     candidates = candidates,
                     width = width,
                     height = cardHeight,
-                    alpha = if (unreleased) .75f else 1f,
+                    alpha = 1f,
                     modifier = Modifier.fillMaxSize(),
                 )
                 if (unreleased) {
