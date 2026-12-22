@@ -75,7 +75,6 @@ import com.github.damontecres.wholphin.ui.detail.movie.AioPillButton
 import com.github.damontecres.wholphin.ui.detail.movie.AioSectionTitle
 import com.github.damontecres.wholphin.ui.detail.movie.AioTitle
 import com.github.damontecres.wholphin.ui.detail.movie.MovieFacts
-import com.github.damontecres.wholphin.ui.detail.movie.PageToSidebarGap
 import com.github.damontecres.wholphin.ui.detail.movie.bleedHorizontally
 import com.github.damontecres.wholphin.ui.detail.movie.crewEntries
 import com.github.damontecres.wholphin.ui.detail.movie.crewJobName
@@ -121,7 +120,7 @@ fun AioSeriesDetailsContent(
     val dto = series.data
     val background = MaterialTheme.colorScheme.background
     val screenHeight = LocalConfiguration.current.screenHeightDp.dp
-    val contentStart = 0.dp
+    val contentStart = NigiroDimens.ContentStart
     val bringIntoView = remember { BringIntoViewRequester() }
     val playFocus = remember { FocusRequester() }
     val castAndCrew = remember(state.people) { splitCastAndCrew(state.people) { it.type } }
@@ -160,10 +159,7 @@ fun AioSeriesDetailsContent(
             state = listState,
             verticalArrangement = Arrangement.spacedBy(px(48)),
             contentPadding = PaddingValues(bottom = px(64)),
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .bleedHorizontally(PageToSidebarGap, 0.dp),
+            modifier = Modifier.fillMaxSize(),
         ) {
             item(key = "header") {
                 AioHero(

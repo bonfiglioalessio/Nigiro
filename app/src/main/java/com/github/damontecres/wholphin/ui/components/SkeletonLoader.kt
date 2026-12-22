@@ -430,7 +430,8 @@ fun HomePageSkeleton(
 @Composable
 fun DetailPageSkeleton(
     modifier: Modifier = Modifier,
-    bleedStart: Dp = 12.dp,
+    bleedStart: Dp = 0.dp,
+    contentStart: Dp = NigiroDimens.ContentStart,
     focusEnabled: Boolean = true,
 ) {
     val screenHeight = LocalConfiguration.current.screenHeightDp.dp
@@ -453,7 +454,7 @@ fun DetailPageSkeleton(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .padding(end = px(40), top = headerTop),
+                        .padding(start = contentStart, end = px(40), top = headerTop),
             ) {
                 SkeletonBox(
                     modifier =
