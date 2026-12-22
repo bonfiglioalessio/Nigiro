@@ -39,6 +39,8 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.platform.LocalViewConfiguration
 import com.github.damontecres.wholphin.ui.util.LocalInterfaceCustomization
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -79,6 +81,7 @@ internal fun aioCardBorder(
 /**
  * Lightweight TV card replacing androidx.tv.material3.Card on hot Home rows to avoid per-card Surface,
  * tvSurfaceScale graphicsLayer/animateFloatAsState, tvSurfaceGlow, and MutableInteractionSource coroutines.
+ * Explicitly handles D-pad center/enter long-press because Compose's combinedClickable ignores onLongClick for keys.
  */
 @Composable
 internal fun FlatTvCard(
@@ -97,8 +100,12 @@ internal fun FlatTvCard(
     content: @Composable BoxScope.() -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
+    val currentOnClick by rememberUpdatedState(onClick)
+    val currentOnLongClick by rememberUpdatedState(onLongClick)
     val currentOnFocusChanged by rememberUpdatedState(onFocusChanged)
     val enableAnimations = LocalInterfaceCustomization.current.enableAnimations
+    val longPressTimeoutMs = LocalViewConfiguration.current.longPressTimeoutMillis
+    val keyState = remember { FlatTvCardKeyState() }
     val scaleMod =
         if (enableAnimations && focusedScale != 1f && focused) {
             Modifier.graphicsLayer {
@@ -116,6 +123,45 @@ internal fun FlatTvCard(
                 Modifier.border(unfocusedBorderWidth, unfocusedBorderColor, shape)
             else -> Modifier
         }
+    val dpadKeyMod =
+        Modifier.onKeyEvent { event ->
+            val native = event.nativeKeyEvent
+            if (!isDpadEnterKeyCode(native.keyCode)) return@onKeyEvent false
+            when (native.action) {
+                android.view.KeyEvent.ACTION_DOWN -> {
+                    if (native.repeatCount == 0) {
+                        keyState.keyDown = true
+                        keyState.longPressTriggered = false
+                    } else if (
+                        keyState.keyDown &&
+                        !keyState.longPressTriggered &&
+                        currentOnLongClick != null &&
+                        (native.isLongPress || (native.eventTime - native.downTime) >= longPressTimeoutMs)
+                    ) {
+                        keyState.longPressTriggered = true
+                        currentOnLongClick?.invoke()
+                    }
+                    true
+                }
+
+                android.view.KeyEvent.ACTION_UP -> {
+                    val wasDown = keyState.keyDown
+                    val wasLongPress = keyState.longPressTriggered
+                    keyState.keyDown = false
+                    keyState.longPressTriggered = false
+                    if (wasDown) {
+                        if (!wasLongPress && !native.isCanceled) {
+                            currentOnClick()
+                        }
+                        true
+                    } else {
+                        false
+                    }
+                }
+
+                else -> false
+            }
+        }
     Box(
         modifier =
             modifier
@@ -124,9 +170,14 @@ internal fun FlatTvCard(
                     val nowFocused = state.isFocused
                     if (focused != nowFocused) {
                         focused = nowFocused
+                        if (!nowFocused) {
+                            keyState.keyDown = false
+                            keyState.longPressTriggered = false
+                        }
                         currentOnFocusChanged?.invoke(nowFocused)
                     }
-                }.clip(shape)
+                }.then(dpadKeyMod)
+                .clip(shape)
                 .background(containerColor)
                 .combinedClickable(
                     interactionSource = null,
@@ -138,6 +189,16 @@ internal fun FlatTvCard(
         content = content,
     )
 }
+
+private class FlatTvCardKeyState {
+    var keyDown: Boolean = false
+    var longPressTriggered: Boolean = false
+}
+
+private fun isDpadEnterKeyCode(keyCode: Int): Boolean =
+    keyCode == android.view.KeyEvent.KEYCODE_DPAD_CENTER ||
+        keyCode == android.view.KeyEvent.KEYCODE_ENTER ||
+        keyCode == android.view.KeyEvent.KEYCODE_NUMPAD_ENTER
 
 /**
  * ♥ favourite and ✓ watched as flat icons, only those that apply, in the texts under a card or an episode. The
