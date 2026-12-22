@@ -39,7 +39,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalViewConfiguration
 import com.github.damontecres.wholphin.ui.util.LocalInterfaceCustomization
 import androidx.compose.foundation.layout.Arrangement
@@ -124,9 +124,9 @@ internal fun FlatTvCard(
             else -> Modifier
         }
     val dpadKeyMod =
-        Modifier.onKeyEvent { event ->
+        Modifier.onPreviewKeyEvent { event ->
             val native = event.nativeKeyEvent
-            if (!isDpadEnterKeyCode(native.keyCode)) return@onKeyEvent false
+            if (!isDpadEnterKeyCode(native.keyCode)) return@onPreviewKeyEvent false
             when (native.action) {
                 android.view.KeyEvent.ACTION_DOWN -> {
                     if (native.repeatCount == 0) {
