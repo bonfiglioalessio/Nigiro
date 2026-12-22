@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -539,10 +540,17 @@ fun StremioHomeContent(
         remember(homeRows) {
             if (homeRows.firstOrNull().isContinueWatchingNextUp) 0 else -1
         }
-    val listState = rememberLazyListState()
+    // Rows are composed ahead in idle time and kept for a screenful behind: composing one takes over 100 ms on the TV,
+    // a visible stutter when it happens while scrolling
+    val listState =
+        rememberLazyListState(
+            cacheWindow = remember { LazyLayoutCacheWindow(aheadFraction = 1f, behindFraction = 1f) },
+        )
     val currentOnFocusPosition by rememberUpdatedState(onFocusPosition)
     val currentOnClickPlay by rememberUpdatedState(onClickPlay)
-    val isScrollInProgressProvider = remember(listState) { { listState.isScrollInProgress } }
+    // The hero stays composed for a while after it is scrolled out of view
+    val isHeroPausedProvider =
+        remember(listState) { { listState.isScrollInProgress || listState.firstVisibleItemIndex > 0 } }
 
     LaunchedEffect(heroSlides.size, homeRows.size) {
         if (firstFocused && !focusRestored && (heroSlides.isNotEmpty() || homeRows.isNotEmpty())) {
@@ -692,7 +700,7 @@ fun StremioHomeContent(
                                 onPlay = onHeroPlay,
                                 onDetails = onHeroWatchNow,
                                 onToggleFavorite = onHeroToggleFavorite,
-                                isScrollInProgress = isScrollInProgressProvider,
+                                isPaused = isHeroPausedProvider,
                                 modifier = Modifier.onFocusChanged { isHeroFocused = it.hasFocus },
                             )
                         }

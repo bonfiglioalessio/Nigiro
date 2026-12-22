@@ -100,7 +100,8 @@ fun HomeHeroBanner(
     onDetails: (BaseItem) -> Unit,
     onToggleFavorite: (BaseItem, Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    isScrollInProgress: () -> Boolean = { false },
+    // While scrolling or out of view the slides don't advance
+    isPaused: () -> Boolean = { false },
 ) {
     if (slides.isEmpty()) return
 
@@ -112,13 +113,13 @@ fun HomeHeroBanner(
     var isHeroFocused by remember { mutableStateOf(false) }
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val isResumed = lifecycleState.isAtLeast(Lifecycle.State.STARTED)
-    val currentIsScrollInProgress by rememberUpdatedState(isScrollInProgress)
+    val currentIsPaused by rememberUpdatedState(isPaused)
 
     LaunchedEffect(slides.size, config.enabled, config.intervalMs, isHeroFocused, isResumed) {
         if (config.enabled && slides.size > 1 && !isHeroFocused && isResumed) {
             val interval = config.intervalMs.coerceAtLeast(3_000L)
-            snapshotFlow { currentIsScrollInProgress() }.collectLatest { scrolling ->
-                if (!scrolling) {
+            snapshotFlow { currentIsPaused() }.collectLatest { paused ->
+                if (!paused) {
                     while (true) {
                         delay(interval)
                         currentIndex = (currentIndex + 1) % slides.size
