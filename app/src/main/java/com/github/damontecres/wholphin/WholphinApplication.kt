@@ -11,6 +11,7 @@ import androidx.work.Configuration
 import coil3.imageLoader
 import com.github.damontecres.wholphin.launcher.AppArtCache
 import com.github.damontecres.wholphin.services.BackdropService
+import com.github.damontecres.wholphin.ui.cards.Top10RankBitmapCache
 import com.github.damontecres.wholphin.services.backdropServiceCreated
 import com.github.damontecres.wholphin.ui.coilImageLoaderCreated
 import dagger.hilt.android.HiltAndroidApp
@@ -131,6 +132,7 @@ class WholphinApplication :
         if (level >= TRIM_MEMORY_RUNNING_LOW) {
             memoryCache?.clear()
             AppArtCache.clear()
+            Top10RankBitmapCache.clear()
             if (backdropServiceCreated && ::backdropService.isInitialized) backdropService.get().clearColorCache()
         } else if (level >= TRIM_MEMORY_RUNNING_MODERATE) {
             memoryCache?.let { it.trimToSize(it.maxSize / 2) }
@@ -142,6 +144,7 @@ class WholphinApplication :
         super.onLowMemory()
         if (coilImageLoaderCreated) imageLoader.memoryCache?.clear()
         AppArtCache.clear()
+        Top10RankBitmapCache.clear()
         if (backdropServiceCreated && ::backdropService.isInitialized) backdropService.get().clearColorCache()
     }
 

@@ -72,6 +72,7 @@ import com.github.damontecres.wholphin.data.model.BaseItem
 import com.github.damontecres.wholphin.ui.AspectRatios
 import com.github.damontecres.wholphin.ui.LocalImageUrlService
 import com.github.damontecres.wholphin.ui.theme.AioTokens
+import com.github.damontecres.wholphin.ui.util.LocalInterfaceCustomization
 import org.jellyfin.sdk.model.api.ImageType
 import kotlin.math.roundToInt
 
@@ -126,7 +127,15 @@ fun ExpandingPosterCard(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val focused by interactionSource.collectIsFocusedAsState()
-    val expanded = focused && expandable && item != null
+    var expanded by remember(item?.id) { mutableStateOf(false) }
+    LaunchedEffect(focused, expandable, item?.id) {
+        if (focused && expandable && item != null) {
+            delay(EXPAND_DELAY_MS)
+            expanded = true
+        } else {
+            expanded = false
+        }
+    }
     val inline = expanded && pushNeighbors
     val density = LocalDensity.current
     val posterWidth = cardHeight * AspectRatios.TALL
@@ -439,6 +448,7 @@ private fun isFullyWatched(data: BaseItemDto?): Boolean {
 }
 
 
+private const val EXPAND_DELAY_MS = 220L
 private const val PREFETCH_DELAY_MS = 250L
 private const val EXPANDED_FADE_MS = 180
 private const val EXPANDED_BACKDROP_FILL_WIDTH = 640
@@ -601,9 +611,15 @@ private fun ExpandedContent(
             )
         }
     val context = LocalContext.current
+    val enableAnimations = LocalInterfaceCustomization.current.enableAnimations
     val logoRequest =
-        remember(item.id, data.imageTags) {
-            expandedLogoUrl(item, imageUrlService)?.let { logoRequest(context, it).newBuilder().crossfade(EXPANDED_FADE_MS).build() }
+        remember(item.id, data.imageTags, enableAnimations) {
+            expandedLogoUrl(item, imageUrlService)?.let { url ->
+                logoRequest(context, url)
+                    .newBuilder()
+                    .apply { if (enableAnimations) crossfade(EXPANDED_FADE_MS) }
+                    .build()
+            }
         }
     // 1h 36m · [PG] · "Su disco": the year is under the card, with the title
     val duration = remember(item.id) { aioDuration(data.runTimeTicks) }
@@ -632,19 +648,12 @@ private fun ExpandedContent(
                 .fillMaxSize()
                 .background(AioTokens.Gray900),
     ) {
-        // The poster is already in the memory cache: it fills the card at once instead of a black box,
-        // and the backdrop covers it as soon as it loads
-        ResilientCardImage(
-            candidates = rememberPosterCandidates(item, height),
-            width = posterWidth,
-            height = height,
-            modifier = Modifier.fillMaxSize(),
-        )
+        // Poster stays mounted underneath in PosterCardColumn; only decode the backdrop here
         ResilientCardImage(
             candidates = backdropCandidates,
             width = width,
             height = height,
-            crossfadeMillis = EXPANDED_FADE_MS,
+            crossfadeMillis = if (enableAnimations) EXPANDED_FADE_MS else 0,
             modifier = Modifier.fillMaxSize(),
         )
         Box(

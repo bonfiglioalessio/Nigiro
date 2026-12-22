@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.PixelFormat
 import android.graphics.drawable.Drawable
 import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
@@ -24,8 +25,8 @@ data class LoadedAppArt(
  */
 object AppArtCache {
     private const val MAX_ENTRIES = 24
-    private const val BANNER_MAX_WIDTH = 280
-    private const val BANNER_MAX_HEIGHT = 158
+    private const val BANNER_MAX_WIDTH = 240
+    private const val BANNER_MAX_HEIGHT = 135
     private const val ICON_MAX_SIZE = 96
 
     private val cache = LruCache<String, LoadedAppArt>(MAX_ENTRIES)
@@ -76,7 +77,7 @@ object AppArtCache {
                     null
                 }
             if (banner != null) {
-                return drawableToBitmap(banner, BANNER_MAX_WIDTH, BANNER_MAX_HEIGHT)?.let {
+                return drawableToBitmap(banner, BANNER_MAX_WIDTH, BANNER_MAX_HEIGHT, preferRgb565 = true)?.let {
                     LoadedAppArt(it.asImageBitmap(), isBanner = true)
                 }
             }
@@ -103,6 +104,7 @@ object AppArtCache {
         drawable: Drawable,
         maxWidth: Int,
         maxHeight: Int,
+        preferRgb565: Boolean = false,
     ): Bitmap? =
         try {
             val srcW = drawable.intrinsicWidth.takeIf { it > 0 } ?: maxWidth
@@ -110,7 +112,14 @@ object AppArtCache {
             val scale = min(maxWidth.toFloat() / srcW.toFloat(), maxHeight.toFloat() / srcH.toFloat()).coerceAtMost(1f)
             val targetW = (srcW * scale).roundToInt().coerceAtLeast(1)
             val targetH = (srcH * scale).roundToInt().coerceAtLeast(1)
-            val bitmap = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
+            @Suppress("DEPRECATION")
+            val config =
+                if (preferRgb565 && drawable.opacity == PixelFormat.OPAQUE) {
+                    Bitmap.Config.RGB_565
+                } else {
+                    Bitmap.Config.ARGB_8888
+                }
+            val bitmap = Bitmap.createBitmap(targetW, targetH, config)
             val canvas = Canvas(bitmap)
             drawable.setBounds(0, 0, targetW, targetH)
             drawable.draw(canvas)

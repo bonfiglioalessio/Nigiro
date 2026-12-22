@@ -1,21 +1,23 @@
 package com.github.damontecres.wholphin.ui.cards
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
-import androidx.compose.foundation.Canvas
+import android.util.LruCache
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.asComposePath
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
@@ -24,6 +26,7 @@ import androidx.core.content.res.ResourcesCompat
 import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.ui.theme.AioTokens
 import kotlin.math.ceil
+import kotlin.math.roundToInt
 
 private const val TOP_10_GLYPH_HEIGHT_FRACTION = 0.80f
 private const val TOP_10_OVERLAP_ONE_FRACTION = 0.04f
@@ -82,10 +85,65 @@ internal fun computeTop10RankLayout(
 
 @Immutable
 internal data class Top10RankGlyph(
-    val path: Path,
+    val rank: Int,
+    val rawPath: android.graphics.Path,
+    val canvasWidthPx: Int,
+    val cardHeightPx: Int,
     val canvasWidth: Dp,
     val posterOffset: Dp,
 )
+
+/**
+ * Caches rasterized Top 10 rank numerals as bitmaps so the Realtek GPU avoids per-frame SW path mask tessellation.
+ */
+internal object Top10RankBitmapCache {
+    private val cache = LruCache<String, ImageBitmap>(24)
+
+    fun getOrRender(
+        rank: Int,
+        focused: Boolean,
+        widthPx: Int,
+        heightPx: Int,
+        strokeWidthPx: Float,
+        strokeColorArgb: Int,
+        fillColorArgb: Int,
+        path: android.graphics.Path,
+    ): ImageBitmap {
+        val key = "${rank}_${focused}_${widthPx}x$heightPx"
+        synchronized(cache) {
+            cache.get(key)?.let { return it }
+        }
+        val safeW = widthPx.coerceAtLeast(1)
+        val safeH = heightPx.coerceAtLeast(1)
+        val bitmap = Bitmap.createBitmap(safeW, safeH, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val strokePaint =
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = strokeWidthPx
+                strokeJoin = Paint.Join.ROUND
+                color = strokeColorArgb
+            }
+        val fillPaint =
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.FILL
+                color = fillColorArgb
+            }
+        canvas.drawPath(path, strokePaint)
+        canvas.drawPath(path, fillPaint)
+        return bitmap.asImageBitmap().also { rendered ->
+            synchronized(cache) {
+                cache.put(key, rendered)
+            }
+        }
+    }
+
+    fun clear() {
+        synchronized(cache) {
+            cache.evictAll()
+        }
+    }
+}
 
 @Composable
 internal fun rememberTop10RankGlyph(
@@ -128,7 +186,10 @@ internal fun rememberTop10RankGlyph(
             }
         rawPath.transform(matrix)
         Top10RankGlyph(
-            path = rawPath.asComposePath(),
+            rank = rank,
+            rawPath = rawPath,
+            canvasWidthPx = layout.canvasWidthPx.roundToInt().coerceAtLeast(1),
+            cardHeightPx = cardHeightPx.roundToInt().coerceAtLeast(1),
             canvasWidth = with(density) { layout.canvasWidthPx.toDp() },
             posterOffset = with(density) { layout.posterOffsetPx.toDp() },
         )
@@ -136,7 +197,7 @@ internal fun rememberTop10RankGlyph(
 }
 
 /**
- * Single-pass vector rank numeral drawn with an outer stroke and opaque fill.
+ * Pre-rasterized rank numeral drawn from [Top10RankBitmapCache] with zero per-frame path rasterization.
  */
 @Composable
 internal fun Top10RankNumber(
@@ -146,25 +207,25 @@ internal fun Top10RankNumber(
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
-    val strokeWidth = if (focused) FOCUSED_STROKE_WIDTH else UNFOCUSED_STROKE_WIDTH
-    val strokeColor = if (focused) FocusedStrokeColor else UnfocusedStrokeColor
-    val fillColor = if (focused) FocusedFillColor else UnfocusedFillColor
-    val strokeStyle =
-        remember(density, strokeWidth) {
-            Stroke(
-                width = with(density) { strokeWidth.toPx() },
-                join = StrokeJoin.Round,
+    val strokeWidthPx = with(density) { (if (focused) FOCUSED_STROKE_WIDTH else UNFOCUSED_STROKE_WIDTH).toPx() }
+    val strokeColorArgb = (if (focused) FocusedStrokeColor else UnfocusedStrokeColor).toArgb()
+    val fillColorArgb = (if (focused) FocusedFillColor else UnfocusedFillColor).toArgb()
+    val bitmap =
+        remember(glyph, focused, strokeWidthPx, strokeColorArgb, fillColorArgb) {
+            Top10RankBitmapCache.getOrRender(
+                rank = glyph.rank,
+                focused = focused,
+                widthPx = glyph.canvasWidthPx,
+                heightPx = glyph.cardHeightPx,
+                strokeWidthPx = strokeWidthPx,
+                strokeColorArgb = strokeColorArgb,
+                fillColorArgb = fillColorArgb,
+                path = glyph.rawPath,
             )
         }
-    Canvas(modifier = modifier.size(glyph.canvasWidth, cardHeight)) {
-        drawPath(
-            path = glyph.path,
-            color = strokeColor,
-            style = strokeStyle,
-        )
-        drawPath(
-            path = glyph.path,
-            color = fillColor,
-        )
-    }
+    Image(
+        bitmap = bitmap,
+        contentDescription = null,
+        modifier = modifier.size(glyph.canvasWidth, cardHeight),
+    )
 }

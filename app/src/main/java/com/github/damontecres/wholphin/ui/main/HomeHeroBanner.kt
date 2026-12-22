@@ -96,6 +96,7 @@ fun HomeHeroBanner(
     onDetails: (BaseItem) -> Unit,
     onToggleFavorite: (BaseItem, Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    pauseAutoAdvance: Boolean = false,
 ) {
     if (slides.isEmpty()) return
 
@@ -108,8 +109,8 @@ fun HomeHeroBanner(
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val isResumed = lifecycleState.isAtLeast(Lifecycle.State.STARTED)
 
-    LaunchedEffect(slides.size, config.enabled, config.intervalMs, isHeroFocused, isResumed) {
-        if (config.enabled && slides.size > 1 && !isHeroFocused && isResumed) {
+    LaunchedEffect(slides.size, config.enabled, config.intervalMs, isHeroFocused, isResumed, pauseAutoAdvance) {
+        if (config.enabled && slides.size > 1 && !isHeroFocused && isResumed && !pauseAutoAdvance) {
             val interval = config.intervalMs.coerceAtLeast(3_000L)
             while (true) {
                 delay(interval)
@@ -165,8 +166,8 @@ fun HomeHeroBanner(
                         ImageRequest
                             .Builder(context)
                             .data(slide.backdropUrl)
-                            // Full 1080p and full colour: at 960x540 RGB_565 the hero looked soft and banded on the TV
-                            .size(1920, 1080)
+                            // 720p full colour keeps gradients clean on the 330 dp hero while cutting texture size 2.25x
+                            .size(1280, 720)
                             // ~8 MB per slide: ten slides would push every Home poster out of Coil's memory cache.
                             // The slide on screen stays in the hero's layer, the others come back from the disk cache
                             .memoryCachePolicy(CachePolicy.DISABLED)
@@ -219,7 +220,7 @@ fun HomeHeroBanner(
                         ImageRequest
                             .Builder(context)
                             .data(slide.logoUrl)
-                            .size(960, 340)
+                            .size(640, 220)
                             .build()
                     }
                 // Taller than AIOStreams' hero-logo so square and vertical logos read from the sofa; wide ones stay

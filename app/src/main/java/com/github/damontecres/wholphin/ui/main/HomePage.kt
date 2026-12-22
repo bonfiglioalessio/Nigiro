@@ -698,6 +698,7 @@ fun StremioHomeContent(
                                 onPlay = onHeroPlay,
                                 onDetails = onHeroWatchNow,
                                 onToggleFavorite = onHeroToggleFavorite,
+                                pauseAutoAdvance = listState.isScrollInProgress,
                                 modifier = Modifier.onFocusChanged { isHeroFocused = it.hasFocus },
                             )
                         }
@@ -845,15 +846,16 @@ fun StremioHomeContent(
         val showTopFade by remember {
             derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 }
         }
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .bleedHorizontally(NigiroDimens.HeroBleedStart, NigiroDimens.HeroBleedEnd)
-                    .height(TopFadeHeight)
-                    .graphicsLayer { alpha = if (showTopFade && !isHeroFocused && !isContinueRowFocused) 1f else 0f }
-                    .background(TopFadeBrush),
-        )
+        if (showTopFade && !isHeroFocused && !isContinueRowFocused) {
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .bleedHorizontally(NigiroDimens.HeroBleedStart, NigiroDimens.HeroBleedEnd)
+                        .height(TopFadeHeight)
+                        .background(TopFadeBrush),
+            )
+        }
         when (loadingState) {
             LoadingState.Pending,
             LoadingState.Loading,
@@ -1039,6 +1041,7 @@ internal fun PlatformTileCard(
                     .Builder(context)
                     .data(url)
                     .size(tileWidthPx, tileHeightPx)
+                    .bitmapConfig(Bitmap.Config.RGB_565)
                     .build()
             }
         }
