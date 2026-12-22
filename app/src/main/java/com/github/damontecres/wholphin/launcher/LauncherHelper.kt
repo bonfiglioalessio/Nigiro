@@ -27,10 +27,18 @@ object LauncherHelper {
             else -> false
         }
 
+    /**
+     * Enables or disables Nigiro's Home alias. Refuses to disable it (returning false) when no
+     * other launcher is available, because the TV would be left without a Home screen.
+     */
     fun setLauncherAliasEnabled(
         context: Context,
         enabled: Boolean,
-    ) {
+    ): Boolean {
+        if (!enabled && !hasOtherLauncher(context)) {
+            Timber.w("Not disabling launcher mode: no other Home app is available")
+            return false
+        }
         val state =
             if (enabled) {
                 PackageManager.COMPONENT_ENABLED_STATE_ENABLED
@@ -42,7 +50,31 @@ object LauncherHelper {
             state,
             PackageManager.DONT_KILL_APP,
         )
+        return true
     }
+
+    /** Whether an enabled Home app other than Nigiro exists. */
+    fun hasOtherLauncher(context: Context): Boolean {
+        val homeIntent =
+            Intent(Intent.ACTION_MAIN).apply {
+                addCategory(Intent.CATEGORY_HOME)
+            }
+        return try {
+            context.packageManager
+                .queryIntentActivities(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
+                .any { isUsableOtherLauncher(it.activityInfo?.packageName, it.priority, context.packageName) }
+        } catch (ex: Exception) {
+            Timber.w(ex, "Could not query Home apps")
+            false
+        }
+    }
+
+    /** The system's FallbackHome is an empty placeholder with a negative priority: it doesn't count. */
+    internal fun isUsableOtherLauncher(
+        packageName: String?,
+        priority: Int,
+        ownPackage: String,
+    ): Boolean = packageName != null && packageName != ownPackage && priority >= 0
 
     fun isDefaultLauncher(context: Context): Boolean {
         val homeIntent =

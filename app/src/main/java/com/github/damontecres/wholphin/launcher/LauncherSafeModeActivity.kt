@@ -97,14 +97,18 @@ class LauncherSafeModeActivity : Activity() {
             LauncherHelper.openSystemSettings(this)
         }
 
-        addActionButton(R.string.launcher_choose_default) {
-            LauncherHelper.openHomeSettings(this)
-        }
+        // Without another launcher these would lead nowhere, or leave the TV without a Home
+        if (LauncherHelper.hasOtherLauncher(this)) {
+            addActionButton(R.string.launcher_choose_default) {
+                LauncherHelper.openHomeSettings(this)
+            }
 
-        addActionButton(R.string.launcher_safe_mode_disable) {
-            LauncherHelper.setLauncherAliasEnabled(this, false)
-            LauncherHelper.openHomeSettings(this)
-            finish()
+            addActionButton(R.string.launcher_safe_mode_disable) {
+                if (LauncherHelper.setLauncherAliasEnabled(this, false)) {
+                    LauncherHelper.openHomeSettings(this)
+                    finish()
+                }
+            }
         }
 
         setContentView(root)

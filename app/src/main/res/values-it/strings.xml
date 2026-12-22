@@ -922,6 +922,7 @@
     <string name="launcher_mode_summary_default">Nigiro è la schermata Home predefinita</string>
     <string name="launcher_mode_summary_available">Disponibile come app Home nelle impostazioni TV</string>
     <string name="launcher_mode_summary_disabled">Disabilitata</string>
+    <string name="launcher_mode_only_home">Nigiro è l\'unica app Home disponibile: abilita prima un altro launcher</string>
     <string name="launcher_choose_default">Scegli launcher predefinito</string>
     <string name="launcher_offline_open_apps">Apri app installate</string>
     <string name="launcher_safe_mode_title">Modalità provvisoria Nigiro</string>

@@ -458,8 +458,16 @@ fun PreferencesContent(
                                         summary = stringResource(summaryRes),
                                         onClick = {
                                             val newValue = !enabled
-                                            LauncherHelper.setLauncherAliasEnabled(context, newValue)
-                                            enabled = newValue
+                                            if (LauncherHelper.setLauncherAliasEnabled(context, newValue)) {
+                                                enabled = newValue
+                                            } else {
+                                                Toast
+                                                    .makeText(
+                                                        context,
+                                                        R.string.launcher_mode_only_home,
+                                                        Toast.LENGTH_LONG,
+                                                    ).show()
+                                            }
                                         },
                                         interactionSource = interactionSource,
                                         modifier = focusModifier,

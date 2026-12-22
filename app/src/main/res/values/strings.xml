@@ -1126,6 +1126,7 @@
     <string name="launcher_mode_summary_default">Nigiro is your default Home screen</string>
     <string name="launcher_mode_summary_available">Available as a Home app in system settings</string>
     <string name="launcher_mode_summary_disabled">Disabled</string>
+    <string name="launcher_mode_only_home">Nigiro is the only Home app available: enable another launcher first</string>
     <string name="launcher_choose_default">Choose default launcher</string>
     <string name="launcher_offline_open_apps">Open installed apps</string>
     <string name="launcher_safe_mode_title">Nigiro Safe Mode</string>
