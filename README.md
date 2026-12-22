@@ -4,24 +4,39 @@
   <img src="assets/nigiro.jpeg" alt="Nigiro" width="320" />
 </p>
 
-**Nigiro** è un client Jellyfin per Android TV, leggero e in italiano, nato come fork di [Wholphin](https://github.com/damontecres/Wholphin). L'interfaccia riprende l'app di [AIOStreams](https://github.com/Viren070/AIOStreams); la riproduzione è pensata per un server che pesca soprattutto da stream remoti (Gelato + AIOStreams + Real-Debrid, StreamVix) e solo in parte da file locali.
+**Nigiro** è un client Jellyfin e un launcher per Android TV, leggero e in italiano, nato come fork di [Wholphin](https://github.com/damontecres/Wholphin). L'interfaccia riprende l'app di [AIOStreams](https://github.com/Viren070/AIOStreams); la riproduzione è pensata per un server che pesca soprattutto da stream remoti (Gelato + AIOStreams + Real-Debrid, StreamVix) e solo in parte da file locali.
 
 È un'app personale: è ottimizzata per una sola TV Android 11 a 32 bit (`armeabi-v7a`, 2 GB di RAM, solo Wi-Fi) e un solo server Jellyfin su Raspberry Pi 5, senza encoder video hardware. Molte scelte (bitrate, buffer, ordine delle sorgenti) partono da qui.
+
+## Launcher
+
+Nigiro può essere la schermata Home della TV, al posto del launcher di serie: una sola Home e meno RAM occupata.
+
+- **Riga App** nella Home e pagina **App** nella sidebar. Tenendo premuto OK su un'app: aggiungi o rimuovi dalla Home, sposta, nascondi, info, disinstalla.
+- **Orologio** con giorno e data, avviso **Niente internet** e **Impostazioni TV** nella sidebar.
+- **Tasto Home**: riporta in cima alla Home.
+- **Server spento**: restano le app installate e Nigiro si ricollega da solo appena il server torna.
+- **Modalità provvisoria**: se Nigiro si chiude più volte all'avvio, propone le impostazioni TV e il cambio di launcher.
+
+Nigiro è già disponibile come app Home: si sceglie dalle impostazioni di Android TV. Per disattivare la modalità c'è *Impostazioni → Launcher TV* nell'app (vedi [Moduli](#moduli)). Conviene tenere installato un secondo launcher: se Nigiro è l'unica app Home, la modalità non si può disattivare.
 
 ## Interfaccia
 
 - **Aspetto**: palette nero, grigi, bianco e beige Nigiro (`#DCD3CA`), font Inter, icone BoxIcons come AIOStreams. Sidebar a rail che si apre su una velatura della pagina, con il logo in fondo.
 - **Home**
-  - Hero **Top 10 Italia** con sfondo, logo, voto, generi e pulsanti **Guarda ora** / **Altre info**.
-  - **Continua a guardare / Prossimi episodi** in card orizzontali con avanzamento e tempo rimanente. Le serie seguite il cui episodio non è ancora uscito restano in riga con il chip **In uscita** e la data.
-  - Righe catalogo per piattaforma. Fermandosi su un poster, la card si allarga con sfondo, logo, dettagli e trama.
+  - Hero con le **uscite recenti**: sfondo, logo, voto, generi e pulsanti **Riproduci** / **Altre info**.
+  - **Continua a guardare** in card orizzontali con avanzamento e tempo rimanente: OK riprende subito. Le serie seguite il cui episodio non è ancora uscito restano in riga con la data e aprono i dettagli.
+  - **Top 10 Italia** con i numeri dietro ai poster.
+  - **Piattaforme**: fermandosi su una, le righe sotto mostrano solo i suoi cataloghi.
+  - Righe catalogo per piattaforma. Fermandosi su un poster, la card si allarga sul posto con sfondo, logo, dettagli e trama, spostando le vicine.
   - I cataloghi restano in cache: tornando dalla riproduzione si aggiorna solo *Continua a guardare*.
 - **Esplora**: piattaforme di streaming (Netflix, Prime Video, Disney+, Apple TV+, Sky/HBO, Paramount+…) e generi curati. Ogni griglia ha il filtro Tutti / Film / Serie TV, l'ordinamento (data di aggiunta, nome, uscita, voto, classifica) e il dado per un titolo a caso.
+- **Card col focus**: una luce bianca gira sul bordo e un riflesso attraversa la card all'arrivo; dopo 15 secondi si ferma.
 - **Cerca**: tastiera pensata per il telecomando (apostrofo, *Svuota*, tasto Cerca), microfono, risultati divisi in **Film** e **Serie TV**. Prima di scrivere mostra ricerche recenti, preferiti e **Popolari ora**.
-- **Preferiti**: griglia come Esplora, con filtro, ordinamento e dado.
-- **Pagina film e serie** in stile AIOStreams: poster, logo, meta, trama, cast e troupe, titoli simili. Nelle serie gli episodi sono sulla pagina stessa: la stagione cambia appena ci si ferma sul poster (stagioni in cache), *Riprendi SxEy* punta al prossimo episodio, gli episodi non ancora usciti sono segnalati e non riproducibili.
+- **Preferiti**: anteprima del titolo selezionato sopra una griglia di poster, con filtro, ordinamento e dado.
+- **Pagina film e serie** in stile AIOStreams: poster, logo, meta, trama, cast e troupe, titoli simili, trailer YouTube riprodotto nell'app. Nelle serie gli episodi sono sulla pagina stessa, con le stagioni a schede: *Riprendi SxEy* punta al prossimo episodio, gli episodi non ancora usciti sono segnalati e non riproducibili.
 - **Menu a pressione lunga** su ogni card: riproduci, vai a, segna come visto, preferiti, scegli una versione.
-- **Badge discreti** sui poster: visto, preferito, *Su disco* per i titoli scaricati.
+- **Immagini pulite**: visto ✓ e preferito ♥ stanno sotto la card, non sul poster.
 
 ## Riproduzione
 
@@ -35,11 +50,17 @@
 - **Selettore versioni** in stile AIOStreams (dettagli compatti, *Riprendi da* / *Dall'inizio*, ultima scelta evidenziata), raggiungibile dal menu a pressione lunga e durante la riproduzione.
 - Card **Prossimo episodio** 30 s prima della fine quando non c'è un segmento dei titoli di coda.
 
+## Diretta TV
+
+- Tre viste: **In onda**, **Stasera** e **Griglia**, con filtro per gruppi di canali (Sport, Film, Serie…) e canali preferiti.
+- OK su un canale avvia subito la diretta, anche se la guida non è disponibile.
+- I gruppi vengono dai nomi dei canali del server, nel formato `Gruppo · Nome`.
+
 ## Moduli
 
-- Restano **Scopri (Seerr)** per le richieste e lo **Screensaver**.
-- **Live TV**, **Musica** e **Foto** sono nascosti a runtime: il codice resta, per facilitare i cherry-pick da Wholphin.
-- Le impostazioni TV sono nascoste; resta il selettore **Profilo / Server**.
+- Attivi: **Diretta TV**, **Scopri (Seerr)** per le richieste e lo **Screensaver**.
+- **Musica** e **Foto** sono nascosti a runtime: il codice resta, per facilitare i cherry-pick da Wholphin.
+- Le **Impostazioni** dell'app sono nascoste; resta il selettore **Profilo / Server**. Per mostrarle: `ui.hideTvSettings: false` nella configurazione del server.
 
 ## Configurazione dal server
 
@@ -49,7 +70,8 @@ All'avvio l'app legge `/nigiro-config.json` (fallback su `/wholphin-config.json`
 
 - Niente layer animati multi-pass (`radialGradient`, `CompositingStrategy.Offscreen`, `BlendMode`) né transizioni pesanti su drawer e sfondi.
 - Lo sfondo è dipinto una volta sola sotto ogni pagina; lo sfondo dell'hero e le sue sfumature sono composti in un unico layer.
-- Home caricata progressivamente, righe che precaricano una schermata di card, poster che si allargano solo dopo 650 ms di sosta per non rallentare lo scorrimento.
+- Home caricata progressivamente, righe che precaricano una schermata di card, poster che si allargano solo dopo 380 ms di sosta per non rallentare lo scorrimento.
+- Animazioni disegnate in un livello separato, senza ricomporre le card: a Home ferma la TV non disegna nessun fotogramma.
 - Coil ed ExoPlayer configurati per la RAM della TV; immagini a piena qualità (sfondi a 1920 px, poster alla dimensione della card).
 - Baseline profile incluso nella build.
 
