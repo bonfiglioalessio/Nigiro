@@ -531,7 +531,7 @@ fun BoxScope.SwitchErrorMessage(message: String?) {
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .padding(start = 32.dp, end = 32.dp, bottom = 32.dp)
+                    .padding(start = 32.dp, end = 32.dp, bottom = 72.dp)
                     .align(Alignment.BottomCenter),
         )
     }

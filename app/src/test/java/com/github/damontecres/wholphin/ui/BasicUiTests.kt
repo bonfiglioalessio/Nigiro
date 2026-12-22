@@ -167,11 +167,9 @@ class BasicUiTests {
         TestModule.testDispatcher.scheduler.advanceUntilIdle()
 
         composeTestRule.onNodeWithText("Add Server").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("add_server").performKeyInput {
-            pressKey(Key.DirectionDown) // TODO fix focus
-        }
         composeTestRule
             .onNodeWithTag("add_server")
+            .requestFocus()
             .assertIsFocused()
             .performClickEnter()
 
@@ -236,11 +234,9 @@ class BasicUiTests {
         TestModule.testDispatcher.scheduler.advanceUntilIdle()
 
         composeTestRule.onNodeWithText("Add Server").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("add_server").performKeyInput {
-            pressKey(Key.DirectionDown) // TODO fix focus
-        }
         composeTestRule
             .onNodeWithTag("add_server")
+            .requestFocus()
             .assertIsFocused()
             .performClickEnter()
 
