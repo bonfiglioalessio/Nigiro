@@ -213,5 +213,5 @@ fun ItemRowTitle(
 private const val NESTED_PREFETCH_CARDS = 4
 
 /** Gradual reveal: cards added per frame, and how many fill the width of the screen */
-private const val REVEAL_STEP = 2
-private const val REVEAL_CARDS = 8
+private const val REVEAL_STEP = 1
+internal const val REVEAL_CARDS = 8

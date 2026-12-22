@@ -1,5 +1,8 @@
 package com.github.damontecres.wholphin.ui.main
 
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.runtime.withFrameNanos
+import com.github.damontecres.wholphin.ui.cards.REVEAL_CARDS
 import com.github.damontecres.wholphin.ui.theme.AioTokens
 import com.github.damontecres.wholphin.ui.detail.movie.VersionPickerDialog
 import android.graphics.Bitmap
@@ -135,7 +138,9 @@ import com.github.damontecres.wholphin.ui.util.ScrollToTopBringIntoViewSpec
 import com.github.damontecres.wholphin.util.HomeRowLoadingState
 import com.github.damontecres.wholphin.util.LoadingState
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.emptyFlow
 import org.jellyfin.sdk.model.DateTime
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.CollectionType
@@ -372,6 +377,7 @@ fun HomePage(
                 onHeroToggleFavorite = onHeroToggleFavorite,
                 platformFilter = state.platformFilter,
                 onFocusPlatform = viewModel::setPlatformFilter,
+                goToTopRequests = viewModel.navigationManager.homeTopRequests,
                 onHeroPlay = onHeroPlay,
                 onClickPlatform = onClickPlatform,
                 onFocusPosition = onFocusPosition,
@@ -507,6 +513,7 @@ fun StremioHomeContent(
     onHeroPlay: (BaseItem) -> Unit,
     platformFilter: String? = null,
     onFocusPlatform: (String?) -> Unit = {},
+    goToTopRequests: Flow<Unit> = emptyFlow(),
     onClickPlatform: (PlatformTile) -> Unit,
     onFocusPosition: (RowColumn) -> Unit,
     onClickItem: (RowColumn, BaseItem) -> Unit,
@@ -526,9 +533,7 @@ fun StremioHomeContent(
     while (rowFocusRequesters.size < homeRows.size) {
         rowFocusRequesters.add(FocusRequester())
     }
-    while (rowFocusRequesters.size > homeRows.size) {
-        rowFocusRequesters.removeAt(rowFocusRequesters.lastIndex)
-    }
+    // Never shrinks: the previous catalog rows are still shown for a few frames when switching platform
     val heroFocusRequester = remember { FocusRequester() }
     val filterFocusRequester = remember { FocusRequester() }
     val appsRowFocusRequester = remember { FocusRequester() }
@@ -598,6 +603,29 @@ fun StremioHomeContent(
         }
     }
 
+    val currentHasContinueRow by rememberUpdatedState(continueRowIndex == 0)
+    val currentHasHero by rememberUpdatedState(heroSlides.isNotEmpty())
+    LaunchedEffect(goToTopRequests) {
+        goToTopRequests.collectLatest {
+            // The first rows may not be composed yet, so scroll before focusing
+            listState.scrollToItem(0)
+            val target =
+                when {
+                    currentHasContinueRow -> rowFocusRequesters.getOrNull(0)
+                    currentHasHero -> heroFocusRequester
+                    else -> filterFocusRequester
+                }
+            var focused = false
+            repeat(5) {
+                if (!focused) {
+                    withFrameNanos { }
+                    focused = target?.tryRequestFocus() == true
+                }
+            }
+            listState.scrollToItem(0)
+        }
+    }
+
     val rankedStartIndex = if (continueRowIndex == 0) 1 else 0
     val rankedRows =
         remember(homeRows, rankedStartIndex) {
@@ -606,7 +634,7 @@ fun StremioHomeContent(
                 .takeWhile { (it as? HomeRowLoadingState.Success)?.ranked == true }
         }
     val catalogStartIndex = rankedStartIndex + rankedRows.size
-    val catalogRows =
+    val targetCatalogRows =
         remember(homeRows, catalogStartIndex) {
             if (catalogStartIndex < homeRows.size) homeRows.subList(catalogStartIndex, homeRows.size) else emptyList()
         }
@@ -622,8 +650,9 @@ fun StremioHomeContent(
     var isContinueRowFocused by remember { mutableStateOf(false) }
     var isFilterFocused by remember { mutableStateOf(false) }
     var isPlatformsRowFocused by remember { mutableStateOf(false) }
-    // Resting on a platform replaces the rows below: a dozen cards composed in one frame froze Home for 200 ms
+    // Resting on a platform replaces the rows below: doing it in one frame froze Home for up to 300 ms
     val revealGradually = remember { { isPlatformsRowFocused } }
+    val catalogRows = rememberSteppedRows(targetCatalogRows, revealGradually)
     val stremioBringIntoViewSpec =
         remember(spaceAbovePx) {
             object : BringIntoViewSpec {
@@ -874,6 +903,44 @@ fun StremioHomeContent(
         }
     }
 }
+
+/** Rows composed around the screen: the visible ones and those kept ready below */
+private const val COMPOSED_ROWS = 4
+
+/** Catalog rows visible below the platforms row */
+private const val VISIBLE_ROWS = 2
+
+/**
+ * When [gradually] is true and the rows are replaced by other ones, takes the old rows away one per frame and then adds
+ * the new visible ones in turn, each while the previous has its cards. Otherwise [target] as it is.
+ */
+@Composable
+private fun rememberSteppedRows(
+    target: List<HomeRowLoadingState>,
+    gradually: () -> Boolean,
+): List<HomeRowLoadingState> {
+    var shown by remember { mutableStateOf(target) }
+    val inSteps =
+        remember(target) {
+            Snapshot.withoutReadObservation { gradually() && shown.titles() != target.titles() }
+        }
+    LaunchedEffect(target) {
+        if (inSteps) {
+            for (count in minOf(COMPOSED_ROWS, shown.size) downTo 0) {
+                shown = shown.take(count)
+                withFrameNanos { }
+            }
+            for (count in 1..minOf(VISIBLE_ROWS, target.size)) {
+                shown = target.take(count)
+                repeat(REVEAL_CARDS) { withFrameNanos { } }
+            }
+        }
+        shown = target
+    }
+    return if (inSteps) shown else target
+}
+
+private fun List<HomeRowLoadingState>.titles() = map { (it as? HomeRowLoadingState.Success)?.title }
 
 private val TopFadeHeight = 56.dp
 private val TopFadeBrush =

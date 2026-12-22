@@ -424,7 +424,7 @@ class MainActivity : AppCompatActivity() {
         setIntent(intent)
         if (setupNavigationManager.backStack.lastOrNull() is SetupDestination.AppContent) {
             if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
-                navigationManager.goToHome()
+                navigationManager.onHomeKey(isOnScreen = hasWindowFocus())
                 return
             }
             if (intent.action == Intent.ACTION_ALL_APPS) {
