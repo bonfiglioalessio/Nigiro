@@ -12,11 +12,15 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.lazy.LazyListPrefetchStrategy
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -53,6 +57,8 @@ fun <T> ItemRow(
     titleStartPadding: Dp = 8.dp,
     titleStyle: TextStyle? = null,
     titleGap: Dp = 8.dp,
+    // Whether a row that is just appearing adds its first cards over a few frames, instead of all in one
+    revealGradually: () -> Boolean = { false },
 ) {
     // Compose a whole screenful of a row's cards ahead while the row above is shown, not only the first two:
     // otherwise moving down composes most of the next row in one frame, the stutter seen on the TV
@@ -71,6 +77,23 @@ fun <T> ItemRow(
         remember(keys) {
             keys?.let { k -> { index, _ -> k[index] } }
         }
+    var revealedCards by
+        remember {
+            // Not observed: it only matters when the row appears. A row coming back scrolled needs its cards at once
+            val gradually = Snapshot.withoutReadObservation { revealGradually() && state.firstVisibleItemIndex == 0 }
+            mutableIntStateOf(if (gradually) REVEAL_STEP else Int.MAX_VALUE)
+        }
+    if (revealedCards != Int.MAX_VALUE) {
+        LaunchedEffect(Unit) {
+            while (revealedCards < REVEAL_CARDS) {
+                withFrameNanos { }
+                revealedCards += REVEAL_STEP
+            }
+            revealedCards = Int.MAX_VALUE
+        }
+    }
+    val allRevealed = revealedCards >= items.size
+    val shownItems = if (allRevealed) items else items.subList(0, revealedCards)
     val firstFocus = remember { FocusRequester() }
     val focusRequester = remember { FocusRequester() }
     var position by rememberInt()
@@ -110,7 +133,7 @@ fun <T> ItemRow(
                     .focusRequester(focusRequester),
         ) {
             itemsIndexed(
-                items,
+                shownItems,
                 key = keySelector,
                 contentType = { _, _ -> "row_card" },
             ) { index, item ->
@@ -151,7 +174,7 @@ fun <T> ItemRow(
                     onLongClick,
                 )
             }
-            if (showViewMore) {
+            if (showViewMore && allRevealed) {
                 item {
                     val isLastFocused = position == items.size
                     val cardModifier =
@@ -188,3 +211,7 @@ fun ItemRowTitle(
 
 /** Prefetch just enough cards for the visible row without bursting composition on slow 32-bit TVs */
 private const val NESTED_PREFETCH_CARDS = 4
+
+/** Gradual reveal: cards added per frame, and how many fill the width of the screen */
+private const val REVEAL_STEP = 2
+private const val REVEAL_CARDS = 8

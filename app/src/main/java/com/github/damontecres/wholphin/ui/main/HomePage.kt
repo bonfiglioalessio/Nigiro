@@ -621,6 +621,9 @@ fun StremioHomeContent(
     var isHeroFocused by remember { mutableStateOf(false) }
     var isContinueRowFocused by remember { mutableStateOf(false) }
     var isFilterFocused by remember { mutableStateOf(false) }
+    var isPlatformsRowFocused by remember { mutableStateOf(false) }
+    // Resting on a platform replaces the rows below: a dozen cards composed in one frame froze Home for 200 ms
+    val revealGradually = remember { { isPlatformsRowFocused } }
     val stremioBringIntoViewSpec =
         remember(spaceAbovePx) {
             object : BringIntoViewSpec {
@@ -807,7 +810,10 @@ fun StremioHomeContent(
                                 activePlatform = platformFilter,
                                 onClickPlatform = onClickPlatform,
                                 onFocusPlatform = onFocusPlatform,
-                                modifier = Modifier.padding(start = NigiroDimens.HeroBleedStart, end = NigiroDimens.HeroBleedEnd),
+                                modifier =
+                                    Modifier
+                                        .padding(start = NigiroDimens.HeroBleedStart, end = NigiroDimens.HeroBleedEnd)
+                                        .onFocusChanged { isPlatformsRowFocused = it.hasFocus },
                             )
                         }
                     }
@@ -824,6 +830,7 @@ fun StremioHomeContent(
                         LocalBringIntoViewSpec provides defaultBringIntoViewSpec,
                     ) {
                         HomeRowItemContent(
+                            revealGradually = revealGradually,
                             rowIndex = actualRowIndex,
                             row = row,
                             rowFocusRequester = rowFocusRequesters[actualRowIndex],
@@ -970,6 +977,8 @@ private fun PlatformsRow(
     // while moving across tiles
     var focusedKey by remember { mutableStateOf<String?>(activePlatform) }
     var hasFocus by remember { mutableStateOf(false) }
+    // Coming from another row lands on the platform the rows are filtered to: the nearest tile would change them
+    val activeTileFocusRequester = remember { FocusRequester() }
     val currentOnFocusPlatform by rememberUpdatedState(onFocusPlatform)
     if (hasFocus) {
         LaunchedEffect(focusedKey) {
@@ -995,12 +1004,17 @@ private fun PlatformsRow(
                 Modifier
                     .fillMaxWidth()
                     .onFocusChanged { hasFocus = it.hasFocus }
+                    .focusProperties { onEnter = { activeTileFocusRequester.tryRequestFocus() } }
                     .focusGroup(),
         ) {
             item(key = "all_platforms", contentType = "platform_all") {
                 AllPlatformsTile(
                     active = activePlatform == null,
-                    modifier = Modifier.onFocusChanged { if (it.isFocused) focusedKey = null },
+                    modifier =
+                        Modifier
+                            .then(
+                                if (activePlatform == null) Modifier.focusRequester(activeTileFocusRequester) else Modifier,
+                            ).onFocusChanged { if (it.isFocused) focusedKey = null },
                 )
             }
             items(platforms, key = { it.key }, contentType = { "platform_tile" }) { tile ->
@@ -1012,7 +1026,15 @@ private fun PlatformsRow(
                     activeFilter = activeFilter,
                     active = activePlatform == tile.key,
                     onClick = onTileClick,
-                    modifier = Modifier.onFocusChanged { if (it.isFocused) focusedKey = tile.key },
+                    modifier =
+                        Modifier
+                            .then(
+                                if (activePlatform == tile.key) {
+                                    Modifier.focusRequester(activeTileFocusRequester)
+                                } else {
+                                    Modifier
+                                },
+                            ).onFocusChanged { if (it.isFocused) focusedKey = tile.key },
                 )
             }
         }
@@ -1165,6 +1187,7 @@ private fun HomeRowItemContent(
     modifier: Modifier = Modifier,
     // AIOStreams-style cards (expanding posters, landscape continue watching): Stremio home only
     aioCards: Boolean = false,
+    revealGradually: () -> Boolean = { false },
 ) {
     when (val r = row) {
         is HomeRowLoadingState.Loading,
@@ -1293,6 +1316,7 @@ private fun HomeRowItemContent(
                         }
                     },
                     showViewMore = showViewMore && r.showViewMore,
+                    revealGradually = revealGradually,
                     itemKey = BaseItemKey,
                     contentStartPadding = NigiroDimens.ContentStart,
                     titleStartPadding = NigiroDimens.ContentStart,
