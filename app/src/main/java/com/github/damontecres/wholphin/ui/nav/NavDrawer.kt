@@ -421,26 +421,7 @@ fun NavDrawer(
                         horizontalAlignment = Alignment.Start,
                         // The footer pins Settings to the bottom; without it, it would pin the last library instead
                         verticalArrangement =
-                            item {
-                            val interactionSource = remember { MutableInteractionSource() }
-                            IconNavItem(
-                                text = stringResource(R.string.launcher_apps),
-                                icon = AioIcons.Grid,
-                                selected = selectedIndex == APPS_INDEX,
-                                drawerOpen = isOpen,
-                                interactionSource = interactionSource,
-                                onClick = {
-                                    viewModel.setIndex(APPS_INDEX)
-                                    viewModel.navigationManager.navigateToFromDrawer(Destination.Apps)
-                                },
-                                modifier =
-                                    Modifier.ifElse(
-                                        selectedIndex == APPS_INDEX,
-                                        Modifier.focusRequester(focusRequester),
-                                    ),
-                            )
-                        }
-                        if (preferences.appPreferences.interfacePreferences.showTvSettings) {
+                            if (preferences.appPreferences.interfacePreferences.showTvSettings) {
                                 Arrangement.spacedByWithFooter(spacedBy)
                             } else {
                                 Arrangement.spacedBy(spacedBy)
