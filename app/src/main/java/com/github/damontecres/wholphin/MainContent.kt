@@ -1,5 +1,6 @@
 package com.github.damontecres.wholphin
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -19,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -28,6 +30,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.LocalContentColor
+import com.github.damontecres.wholphin.launcher.LauncherHelper
 import com.github.damontecres.wholphin.preferences.AppThemeColors
 import com.github.damontecres.wholphin.preferences.UserPreferences
 import com.github.damontecres.wholphin.services.BackdropService
@@ -74,6 +77,12 @@ fun MainContent(
             val interfaceCustomization =
                 remember(userPreferences.appPreferences) { InterfaceCustomization(userPreferences.appPreferences) }
             CompositionLocalProvider(LocalInterfaceCustomization provides interfaceCustomization) {
+                // As the TV's Home, Back on the first setup screen has nowhere to go: it would only restart Nigiro
+                val context = LocalContext.current
+                val isDefaultLauncher = remember(context) { LauncherHelper.isDefaultLauncher(context) }
+                BackHandler(
+                    enabled = isDefaultLauncher && backStack.size == 1 && backStack[0] !is SetupDestination.AppContent,
+                ) {}
                 NavDisplay(
                     backStack = backStack,
                     onBack = { backStack.removeLastOrNull() },
@@ -110,9 +119,13 @@ fun MainContent(
                                 }
 
                                 SetupDestination.OfflineApps -> {
+                                    // First in the back stack: it is the Home while the server can't be reached
+                                    val isHome = backStack.firstOrNull() == SetupDestination.OfflineApps
                                     AppsPage(
                                         standaloneOffline = true,
-                                        onBackOffline = { backStack.removeLastOrNull() },
+                                        onBackOffline = if (isHome) null else ({ backStack.removeLastOrNull() }),
+                                        onChangeServer =
+                                            if (isHome) ({ backStack.add(SetupDestination.ServerList) }) else null,
                                         modifier = Modifier.fillMaxSize(),
                                     )
                                 }

@@ -32,11 +32,23 @@ class SetupNavigationManager
             log()
         }
 
+        /** Whether the session is still being restored and nothing is shown yet */
+        val isLoading: Boolean get() = backStack.singleOrNull() == SetupDestination.Loading
+
+        /** Whether the installed apps are shown as Home because the server can't be reached */
+        val isOffline: Boolean get() = backStack.singleOrNull() == SetupDestination.OfflineApps
+
         /**
-         * Push a temporary destination (eg offline Apps) above the current setup screen.
+         * Push a temporary destination (eg offline Apps) above the current setup screen, or go back to it if it is
+         * already in the back stack: a destination can't be there twice.
          */
         fun push(destination: SetupDestination) {
-            if (backStack.lastOrNull() != destination) {
+            val index = backStack.indexOf(destination)
+            if (index >= 0) {
+                while (backStack.size > index + 1) {
+                    backStack.removeLastOrNull()
+                }
+            } else {
                 backStack.add(destination)
             }
             log()

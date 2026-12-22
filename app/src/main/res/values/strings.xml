@@ -1129,6 +1129,7 @@
     <string name="launcher_mode_only_home">Nigiro is the only Home app available: enable another launcher first</string>
     <string name="launcher_choose_default">Choose default launcher</string>
     <string name="launcher_offline_open_apps">Open installed apps</string>
+    <string name="launcher_offline_message">Server unreachable: Nigiro reconnects by itself as soon as it is back</string>
     <string name="launcher_safe_mode_title">Nigiro Safe Mode</string>
     <string name="launcher_safe_mode_body">Nigiro crashed repeatedly on startup. You can open TV Settings, switch launcher, or try launching Nigiro again.</string>
     <string name="launcher_safe_mode_retry">Try Nigiro again</string>

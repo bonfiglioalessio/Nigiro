@@ -2,6 +2,7 @@ package com.github.damontecres.wholphin
 
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import android.widget.Toast
 import androidx.datastore.core.DataStore
 import com.github.damontecres.wholphin.data.CurrentUser
@@ -33,10 +34,15 @@ import io.mockk.slot
 import io.mockk.unmockkStatic
 import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
+import org.jellyfin.sdk.api.client.exception.InvalidStatusException
+import org.jellyfin.sdk.api.client.exception.TimeoutException
 import org.jellyfin.sdk.model.UUID
 import org.junit.After
 import org.junit.Assert
@@ -44,6 +50,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.net.ConnectException
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class TestMainActivityViewModel {
@@ -88,6 +95,9 @@ class TestMainActivityViewModel {
         WholphinDispatchers.configure(testDispatcher)
         every { appUpgradeHandler.needUpgrade() } returns false
         every { appUpgradeHandler.copySubfont(any()) } returns Unit
+        // Used by ACRA, which SetupNavigationManager reports to
+        mockkStatic(Log::class)
+        every { Log.w(any(), any<String>()) } returns 0
         mockkStatic(Toast::class)
         val mockToast = mockk<Toast>()
         every { Toast.makeText(any(), any<CharSequence>(), any()) } returns mockToast
@@ -98,6 +108,7 @@ class TestMainActivityViewModel {
     fun tearDown() {
         WholphinDispatchers.reset()
         unmockkStatic(Toast::class)
+        unmockkStatic(Log::class)
     }
 
     private fun setupPreferences(block: AppPreferences.Builder.() -> Unit) {
@@ -429,4 +440,84 @@ class TestMainActivityViewModel {
                 )
             }
         }
+
+    private fun offlineViewModel(setup: SetupNavigationManager) =
+        MainActivityViewModel(
+            context,
+            preferences,
+            serverRepository,
+            setup,
+            navigationManager,
+            deviceProfileService,
+            backdropService,
+            appUpgradeHandler,
+            intentService,
+        )
+
+    private fun coldStart() {
+        setupPreferences { signInAutomatically = true }
+        every { serverRepository.current } returns MutableStateFlow<CurrentUser?>(null)
+    }
+
+    @Test
+    fun `Unreachable server shows the offline apps, then reconnects`() =
+        runTest(testDispatcher) {
+            coldStart()
+            val setup = SetupNavigationManager(navigationManager)
+            val viewModel = offlineViewModel(setup)
+            coEvery { serverRepository.restoreLastSession() } throws TimeoutException()
+
+            viewModel.handleAppStart()
+            Assert.assertEquals(listOf(SetupDestination.OfflineApps), setup.backStack.toList())
+
+            viewModel.reconnectIfOffline()
+            Assert.assertEquals(listOf(SetupDestination.OfflineApps), setup.backStack.toList())
+
+            coEvery { serverRepository.restoreLastSession() } returns RestoredSession.Success(currentUser)
+            viewModel.reconnectIfOffline()
+            Assert.assertEquals(listOf(SetupDestination.AppContent(currentUser)), setup.backStack.toList())
+
+            // Once online there is nothing left to retry
+            viewModel.reconnectIfOffline()
+            coVerify(exactly = 3) { serverRepository.restoreLastSession() }
+        }
+
+    @Test
+    fun `Slow server shows the offline apps while waiting`() =
+        runTest(testDispatcher) {
+            coldStart()
+            val setup = SetupNavigationManager(navigationManager)
+            coEvery { serverRepository.restoreLastSession() } coAnswers {
+                delay(20_000)
+                RestoredSession.Success(currentUser)
+            }
+
+            val job = launch { offlineViewModel(setup).handleAppStart() }
+            advanceTimeBy(2_900)
+            Assert.assertEquals(listOf(SetupDestination.Loading), setup.backStack.toList())
+            advanceTimeBy(200)
+            Assert.assertEquals(listOf(SetupDestination.OfflineApps), setup.backStack.toList())
+            job.join()
+            Assert.assertEquals(listOf(SetupDestination.AppContent(currentUser)), setup.backStack.toList())
+        }
+
+    @Test
+    fun `Only a rejected request needs a new sign in`() {
+        assertTrue(TimeoutException().isServerUnreachable)
+        assertTrue(ConnectException().isServerUnreachable)
+        assertTrue(InvalidStatusException(502).isServerUnreachable)
+        assertFalse(InvalidStatusException(401).isServerUnreachable)
+        assertFalse(IllegalStateException().isServerUnreachable)
+    }
+
+    @Test
+    fun `Offline apps are never twice in the back stack`() {
+        val setup = SetupNavigationManager(navigationManager)
+        setup.navigateTo(SetupDestination.OfflineApps)
+        setup.push(SetupDestination.ServerList)
+        assertFalse(setup.isOffline)
+        setup.push(SetupDestination.OfflineApps)
+        Assert.assertEquals(listOf(SetupDestination.OfflineApps), setup.backStack.toList())
+        assertTrue(setup.isOffline)
+    }
 }

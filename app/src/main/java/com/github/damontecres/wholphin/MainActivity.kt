@@ -24,12 +24,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.datastore.core.DataStore
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.navigation3.runtime.NavBackStack
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
+import com.github.damontecres.wholphin.data.RestoredSession
 import com.github.damontecres.wholphin.data.ServerRepository
 import com.github.damontecres.wholphin.launcher.LauncherHelper
 import com.github.damontecres.wholphin.launcher.LauncherSafeMode
@@ -75,6 +78,9 @@ import com.github.damontecres.wholphin.util.requestSerializersModule
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
@@ -86,9 +92,13 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
+import org.jellyfin.sdk.api.client.exception.ApiClientException
+import org.jellyfin.sdk.api.client.exception.InvalidStatusException
 import timber.log.Timber
+import java.io.IOException
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 @AndroidEntryPoint
 class MainActivity : AppCompatActivity() {
@@ -239,6 +249,15 @@ class MainActivity : AppCompatActivity() {
         }
 
         viewModel.appStart(intent)
+        lifecycleScope.launch {
+            // Only while visible: no polling behind another app
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    delay(OFFLINE_RETRY_INTERVAL)
+                    viewModel.reconnectIfOffline()
+                }
+            }
+        }
         setContent {
             MaterialTheme(colorScheme = PurpleThemeColors.darkScheme) {
                 // No fill: MainContent's Surface is the opaque base, the window background covers until then
@@ -436,6 +455,7 @@ class MainActivity : AppCompatActivity() {
     companion object {
         private const val KEY_BACK_STACK = "backStack"
         private const val KEY_EXTERNAL_PLAYER = "extPlayer"
+        private val OFFLINE_RETRY_INTERVAL = 10.seconds
 
         lateinit var instance: MainActivity
             private set
@@ -492,6 +512,26 @@ class MainActivityViewModel
             viewModelScope.launchDefault {
                 // Create the mediaCodecCapabilitiesTest if needed
                 deviceProfileService.mediaCodecCapabilitiesTest.supportsAVC()
+            }
+        }
+
+        /**
+         * Try again to restore the session if the offline apps are shown because the server couldn't be reached
+         */
+        suspend fun reconnectIfOffline() {
+            if (!setupNavigationManager.isOffline) return
+            withContext(WholphinDispatchers.Default) {
+                mutex.withLock {
+                    if (!setupNavigationManager.isOffline) return@withLock
+                    try {
+                        handleAppStart()
+                    } catch (ex: CancellationException) {
+                        throw ex
+                    } catch (ex: Exception) {
+                        Timber.e(ex, "Error reconnecting")
+                        setupNavigationManager.navigateTo(SetupDestination.ServerList)
+                    }
+                }
             }
         }
 
@@ -597,15 +637,68 @@ class MainActivityViewModel
                 val restoredSession =
                     if (signInAutomatically) {
                         Timber.v("Sign in automatically")
-                        serverRepository.restoreLastSession()
+                        restoreLastSessionOrNull()
                     } else {
                         serverRepository.getMostRecentServer()
                     }
                 Timber.d("Restore last session result=%s", restoredSession)
-                setupNavigationManager.navigateTo(restoredSession.destination)
+                if (restoredSession != null) {
+                    setupNavigationManager.navigateTo(restoredSession.destination)
+                } else {
+                    showOfflineApps()
+                }
             }
         }
+
+        /**
+         * Restore the last session. As the TV's Home, the installed apps must be usable without the server: they are
+         * shown if it is slow to answer, while still waiting for it.
+         *
+         * @return null if the server can't be reached
+         */
+        private suspend fun restoreLastSessionOrNull(): RestoredSession? =
+            coroutineScope {
+                val slowServerJob =
+                    launch {
+                        delay(SLOW_SERVER_DELAY)
+                        if (setupNavigationManager.isLoading) {
+                            Timber.i("Server is slow to answer, showing the installed apps")
+                            showOfflineApps()
+                        }
+                    }
+                try {
+                    serverRepository.restoreLastSession()
+                } catch (ex: Exception) {
+                    if (!ex.isServerUnreachable) throw ex
+                    Timber.w(ex, "Server is unreachable")
+                    null
+                } finally {
+                    slowServerJob.cancelAndJoin()
+                }
+            }
+
+        private fun showOfflineApps() {
+            if (!setupNavigationManager.isOffline) {
+                setupNavigationManager.navigateTo(SetupDestination.OfflineApps)
+            }
+        }
+
+        companion object {
+            private val SLOW_SERVER_DELAY = 3.seconds
+        }
     }
+
+/**
+ * Whether the server is off, still starting or not answering properly, as opposed to it rejecting the request (eg an
+ * expired token), which needs the user to sign in again
+ */
+internal val Throwable.isServerUnreachable: Boolean
+    get() =
+        when (this) {
+            is InvalidStatusException -> status >= 500
+            is ApiClientException, is IOException -> true
+            else -> false
+        }
 
 private val Destination?.isPlayback: Boolean
     get() =

@@ -65,6 +65,7 @@ fun AppsPage(
     modifier: Modifier = Modifier,
     standaloneOffline: Boolean = false,
     onBackOffline: (() -> Unit)? = null,
+    onChangeServer: (() -> Unit)? = null,
     viewModel: AppsViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
@@ -164,6 +165,14 @@ fun AppsPage(
                                 onClick = viewModel::toggleShowHidden,
                             )
                         }
+                        if (onChangeServer != null) {
+                            HeaderActionButton(
+                                label = stringResource(R.string.switch_servers),
+                                icon = AioIcons.Refresh,
+                                selected = false,
+                                onClick = onChangeServer,
+                            )
+                        }
                         HeaderActionButton(
                             label = stringResource(R.string.launcher_tv_settings),
                             icon = AioIcons.Cog,
@@ -171,6 +180,17 @@ fun AppsPage(
                             onClick = { LauncherHelper.openSystemSettings(context) },
                         )
                     }
+                }
+            }
+
+            if (onChangeServer != null) {
+                item(key = "apps_offline") {
+                    Text(
+                        text = stringResource(R.string.launcher_offline_message),
+                        color = NigiroPalette.TextMuted,
+                        style = NigiroDimens.Body,
+                        modifier = Modifier.padding(start = startPadding, end = endPadding),
+                    )
                 }
             }
 
