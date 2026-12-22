@@ -163,17 +163,18 @@ fun ContinueWatchingCard(
                 Text(
                     text = it,
                     fontSize = pxSp(12),
-                    color = AioTokens.Muted,
+                    fontWeight = FontWeight.Medium,
+                    color = AioTokens.Gray300,
                     maxLines = 1,
                 )
             }
         }
         subtitle?.let {
-            // wide-card-subtitle: text-sm muted
+            // wide-card-subtitle: text-sm muted highlight for sofa readability
             Text(
                 text = it,
                 fontSize = pxSp(14),
-                color = AioTokens.Muted,
+                color = AioTokens.MutedHighlight,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(end = px(4)),

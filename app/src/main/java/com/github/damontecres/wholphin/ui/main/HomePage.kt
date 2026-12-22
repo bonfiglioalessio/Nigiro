@@ -542,6 +542,10 @@ fun StremioHomeContent(
     var firstFocused by rememberSaveable { mutableStateOf(false) }
     var focusRestored by remember { mutableStateOf(false) }
 
+    val continueRowIndex =
+        remember(homeRows) {
+            if (homeRows.firstOrNull().isContinueWatchingNextUp) 0 else -1
+        }
     val listState = rememberLazyListState()
     val currentOnFocusPosition by rememberUpdatedState(onFocusPosition)
     val currentOnClickPlay by rememberUpdatedState(onClickPlay)
@@ -555,8 +559,25 @@ fun StremioHomeContent(
                 heroFocusRequester.tryRequestFocus()
             }
         } else if (!firstFocused && (heroSlides.isNotEmpty() || homeRows.isNotEmpty())) {
+            val hasContinueRow =
+                continueRowIndex == 0 &&
+                    (homeRows.firstOrNull() as? HomeRowLoadingState.Success)?.items?.isNotEmpty() == true
             focusRestored = true
-            if (heroSlides.isNotEmpty()) {
+            if (hasContinueRow) {
+                var focused = false
+                repeat(5) {
+                    if (!focused && rowFocusRequesters.getOrNull(0)?.tryRequestFocus() == true) {
+                        focused = true
+                    }
+                    if (!focused) delay(20)
+                }
+                if (!focused && heroSlides.isNotEmpty()) {
+                    heroFocusRequester.tryRequestFocus()
+                }
+                firstFocused = true
+                delay(30)
+                listState.scrollToItem(0)
+            } else if (heroSlides.isNotEmpty()) {
                 heroFocusRequester.tryRequestFocus()
                 firstFocused = true
                 delay(30)
@@ -575,10 +596,6 @@ fun StremioHomeContent(
         }
     }
 
-    val continueRowIndex =
-        remember(homeRows) {
-            if (homeRows.firstOrNull().isContinueWatchingNextUp) 0 else -1
-        }
     val rankedStartIndex = if (continueRowIndex == 0) 1 else 0
     val rankedRows =
         remember(homeRows, rankedStartIndex) {
@@ -655,10 +672,15 @@ fun StremioHomeContent(
                                     currentRow >= 0 &&
                                         rowFocusRequesters.getOrNull(currentRow)?.tryRequestFocus() == true
                                 if (!rowFocused) {
-                                    if (heroSlides.isNotEmpty()) {
-                                        heroFocusRequester.tryRequestFocus()
-                                    } else {
-                                        filterFocusRequester.tryRequestFocus()
+                                    val continueFocused =
+                                        continueRowIndex == 0 &&
+                                            rowFocusRequesters.getOrNull(0)?.tryRequestFocus() == true
+                                    if (!continueFocused) {
+                                        if (heroSlides.isNotEmpty()) {
+                                            heroFocusRequester.tryRequestFocus()
+                                        } else {
+                                            filterFocusRequester.tryRequestFocus()
+                                        }
                                     }
                                 }
                             }

@@ -39,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Border
 import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.Icon
@@ -110,7 +111,14 @@ fun AioRatingBox(
     )
 }
 
-/** ProgressBar: h-1 bg-black/60 across the bottom, filled bg-brand-500 (at least 2%) */
+private val ProgressScrim =
+    Brush.verticalGradient(
+        0f to Color.Transparent,
+        1f to Color.Black.copy(alpha = 0.78f),
+    )
+private val ProgressShape = RoundedCornerShape(50)
+
+/** Inset pill progress bar over a soft bottom scrim so it reads clearly and stays clear of card corners and focus ring. */
 @Composable
 internal fun BoxScope.AioProgressBar(percent: Double) {
     if (percent <= 0 || percent >= 100) return
@@ -119,16 +127,28 @@ internal fun BoxScope.AioProgressBar(percent: Double) {
             Modifier
                 .align(Alignment.BottomStart)
                 .fillMaxWidth()
-                .height(px(4))
-                .background(Color.Black.copy(alpha = .6f)),
+                .height(26.dp)
+                .background(ProgressScrim),
     ) {
         Box(
             modifier =
                 Modifier
-                    .fillMaxHeight()
-                    .fillMaxWidth((percent.coerceIn(2.0, 100.0) / 100).toFloat())
-                    .background(AioTokens.Brand),
-        )
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 7.dp)
+                    .height(5.dp)
+                    .clip(ProgressShape)
+                    .background(Color.White.copy(alpha = 0.28f)),
+        ) {
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxHeight()
+                        .fillMaxWidth((percent.coerceIn(3.0, 100.0) / 100.0).toFloat())
+                        .clip(ProgressShape)
+                        .background(Color.White),
+            )
+        }
     }
 }
 
