@@ -356,7 +356,7 @@ fun MovieDetailsContent(
     val crew = remember(castAndCrew) { crewEntries(castAndCrew.second, ::crewJobName) }
     val background = MaterialTheme.colorScheme.background
     val screenHeight = LocalConfiguration.current.screenHeightDp.dp
-    val contentStart = 0.dp
+    val contentStart = NigiroDimens.ContentStart
 
     val listState = rememberLazyListState()
     Box(
@@ -386,11 +386,7 @@ fun MovieDetailsContent(
         state = listState,
         verticalArrangement = Arrangement.spacedBy(px(48)),
         contentPadding = PaddingValues(bottom = px(64)),
-        modifier =
-            Modifier
-                .fillMaxSize()
-                // lg:pl-0: content right after the 60 dp sidebar, where Nigiro pages start 12 dp further
-                .bleedHorizontally(PageToSidebarGap, 0.dp),
+        modifier = Modifier.fillMaxSize(),
     ) {
         item(key = "header") {
             AioHero(
@@ -565,9 +561,6 @@ fun MovieDetailsContent(
     }
     }
 }
-
-/** Nigiro pages start 12 dp right of the 60 dp sidebar; AIOStreams content starts right after it */
-internal val PageToSidebarGap = 12.dp
 
 /** Lets content extend past the page's horizontal padding (like the home hero) */
 internal fun Modifier.bleedHorizontally(
